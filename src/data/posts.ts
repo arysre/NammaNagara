@@ -1,11 +1,12 @@
-const daysAgo = (days, hour = 9) => {
+import type { Report } from '../types'
+const daysAgo = (days: number, hour = 9) => {
   const date = new Date()
   date.setDate(date.getDate() - days)
   date.setHours(hour, 20, 0, 0)
   return date.toISOString()
 }
 
-export const initialPosts = [
+export const initialPosts: Report[] = [
   { id: 'p-101', author: 'Ananya Rao', initials: 'AR', verified: false, ward: 'ward-151', wardNumber: '151', area: 'Koramangala 5th Block', department: 'Roads', status: 'Active', criticality: 'High', title: 'Deep pothole at the 80 Feet Road crossing', body: 'The pothole is hard to see after dark and takes up most of the left lane near the bus stop. Two-wheelers are swerving into traffic to avoid it.', time: daysAgo(0, 8), amplifies: 46, affected: 23, comments: 8, color: 'sage', coords: [12.9346, 77.6113], image: true, timeline: [{ label: 'Posted', date: daysAgo(0, 8) }] },
   { id: 'p-102', author: 'Ravi Kumar', initials: 'RK', verified: true, ward: 'ward-174', wardNumber: '174', area: 'HSR Sector 2', department: 'BWSSB', status: 'Acknowledged', criticality: 'Critical', title: 'Water pipe leak flooding 14th Cross', body: 'A steady leak has been running since yesterday evening. Water is pooling across the road and entering the homes on the lower side.', time: daysAgo(1, 17), amplifies: 81, affected: 39, comments: 14, color: 'blue', coords: [12.9166, 77.6388], image: true, timeline: [{ label: 'Posted', date: daysAgo(1, 17) }, { label: 'Acknowledged', date: daysAgo(1, 19) }] },
   { id: 'p-103', author: 'Meera S', initials: 'MS', verified: false, ward: 'ward-80', wardNumber: '80', area: 'Indiranagar 12th Main', department: 'Solid waste', status: 'Active', criticality: 'Medium', title: 'Garbage not collected for four days', body: 'The bins opposite the park are overflowing onto the pavement. Collection has been missed since Monday.', time: daysAgo(2, 10), amplifies: 28, affected: 16, comments: 5, color: 'terracotta', coords: [12.9719, 77.6412], timeline: [{ label: 'Posted', date: daysAgo(2, 10) }] },

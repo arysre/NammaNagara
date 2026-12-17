@@ -1,3 +1,4 @@
+import type { OpenReport, ReportStatus } from '../types'
 import { divIcon } from 'leaflet'
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
 import { MapPin } from 'lucide-react'
@@ -6,7 +7,7 @@ import { useApp } from '../context/AppContext'
 import PostCard, { filterAndSortPosts } from '../components/PostCard'
 import 'leaflet/dist/leaflet.css'
 
-const statusColors = { Active: '#b16b53', Acknowledged: '#778e78', 'In progress': '#ad8c55', Completed: '#8495a0' }
+const statusColors: Record<ReportStatus, string> = { Active: '#b16b53', Acknowledged: '#778e78', 'In progress': '#ad8c55', Completed: '#8495a0' }
 const statusIcons = Object.fromEntries(Object.entries(statusColors).map(([status, color]) => [
   status,
   divIcon({
@@ -23,10 +24,10 @@ function ResizeMap() {
   return null
 }
 
-export default function MapPage({ onOpenPost }) {
+export default function MapPage({ onOpenPost }: { onOpenPost: OpenReport }) {
   const { posts, filters } = useApp()
   const items = useMemo(() => filterAndSortPosts(posts, filters), [posts, filters])
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = items.find((post) => post.id === selectedId)
   return (
     <section className="screen-column map-screen">

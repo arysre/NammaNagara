@@ -1,3 +1,4 @@
+import type { FormEvent } from 'react'
 import { Bot, MessageCircle, Send, X } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
@@ -6,8 +7,8 @@ export default function Chatbot() {
   const { posts } = useApp()
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
-  const [messages, setMessages] = useState([{ from: 'bot', text: 'Describe a civic issue and I’ll look for matching reports in this demo.' }])
-  const send = (event) => {
+  const [messages, setMessages] = useState<{ from: 'bot' | 'you'; text: string }[]>([{ from: 'bot', text: 'Describe a civic issue and I’ll look for matching reports in this demo.' }])
+  const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const query = input.trim()
     if (!query) return

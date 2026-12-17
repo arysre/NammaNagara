@@ -1,10 +1,11 @@
+import type { OpenReport } from '../types'
 import { useMemo } from 'react'
 import { ArrowDownWideNarrow, FilePlus2, SlidersHorizontal } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { filterAndSortPosts } from '../components/PostCard'
 import PostCard from '../components/PostCard'
 
-export default function FeedPage({ onOpenPost, onPost, onFilters, trending = false, canPost = true }) {
+export default function FeedPage({ onOpenPost, onPost, onFilters, trending = false, canPost = true }: { onOpenPost: OpenReport; onPost: () => void; onFilters: () => void; trending?: boolean; canPost?: boolean }) {
   const { posts, filters } = useApp()
   const items = useMemo(() => filterAndSortPosts(posts, filters, trending ? 'trending' : 'feed'), [posts, filters, trending])
   return (

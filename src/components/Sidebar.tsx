@@ -9,9 +9,9 @@ const residentLinks = [
   { to: '/profile', label: 'Profile', icon: UserRound },
 ]
 
-const employeeLink = { to: '/gov-desk', label: 'Gov desk', icon: Users }
+const employeeLink = { to: '/gov-desk', label: 'Gov desk', icon: Users, end: false }
 
-export default function Sidebar({ onPost, onSuggest, employeeEmail, onEmployeeSignOut, mobileOpen, closeMobile }) {
+export default function Sidebar({ onPost, onSuggest, employeeEmail, onEmployeeSignOut, mobileOpen, closeMobile }: { onPost: () => void; onSuggest: () => void; employeeEmail: string; onEmployeeSignOut: () => void; mobileOpen: boolean; closeMobile: () => void }) {
   const links = employeeEmail
     ? [...residentLinks.slice(0, 4), employeeLink, residentLinks[4]]
     : residentLinks
@@ -34,7 +34,7 @@ export default function Sidebar({ onPost, onSuggest, employeeEmail, onEmployeeSi
         </nav>
         {!employeeEmail && <button className="primary-button post-button" onClick={onPost}><FilePlus2 size={16} />Post grievance</button>}
         <div className="sidebar-bottom">
-          <a href="#about" onClick={(event) => { event.preventDefault(); document.getElementById('about-modal')?.showModal() }}>About project</a>
+          <a href="#about" onClick={(event) => { event.preventDefault(); document.querySelector<HTMLDialogElement>('#about-modal')?.showModal() }}>About project</a>
           {employeeEmail
             ? <button className="employee-session-button" onClick={onEmployeeSignOut}>Sign out employee view</button>
             : <NavLink to="/employee-access" onClick={closeMobile}>Employee sign in</NavLink>}

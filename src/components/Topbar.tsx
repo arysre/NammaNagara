@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { wards } from '../data/wards'
 import { useApp } from '../context/AppContext'
 
-export default function Topbar({ onHelpline, onMenu }) {
+export default function Topbar({ onHelpline, onMenu }: { onHelpline: () => void; onMenu: () => void }) {
   const { filters, setFilters } = useApp()
   const navigate = useNavigate()
   return (

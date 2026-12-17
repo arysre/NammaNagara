@@ -1,6 +1,6 @@
 # NammaNagara
 
-A frontend-only civic grievance prototype for Bengaluru, built with React, Vite, React Router and Tailwind CSS.
+A frontend-only civic grievance prototype for Bengaluru, built with React, TypeScript, Vite, React Router and Tailwind CSS.
 
 ## Run locally
 
@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Vite prints a local URL after the development server starts. To create a production bundle, run `npm run build`.
+Vite prints a local URL after the development server starts. To create a production bundle, run `npm run build` (includes strict TypeScript checking). Run `npm run typecheck` to check types independently.
 
 ## Publish on GitHub Pages
 
@@ -29,9 +29,10 @@ src/
   context/      App-wide mock report and interaction state
   data/         Bengaluru ward labels and 20 mock reports
   screens/      Feed, map, trending, analytics, officials' desk and profile views
-  App.jsx       Routes, responsive application shell and shared dialogs
+  App.tsx       Routes, responsive application shell and shared dialogs
+  types.ts      Shared report, filter and interaction types
   index.css     Design tokens, component styles and responsive rules
-  main.jsx      React entry point
+  main.tsx      React entry point
 ```
 
 ## What is mocked

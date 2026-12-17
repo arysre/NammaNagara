@@ -1,3 +1,5 @@
+import type { FormEvent } from 'react'
+import type { CloseProps } from '../types'
 import { FileImage, LoaderCircle, MapPin, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
@@ -7,25 +9,25 @@ const bannedWords = ['spam', 'kill', 'hate speech', 'explicit']
 const maxMediaBytes = 5 * 1024 * 1024
 const wardNumbers = Object.fromEntries(wards.map((ward) => [ward.id, ward.label.match(/\d+/)?.[0] || '000']))
 
-function findBannedWord(text) {
+function findBannedWord(text: string) {
   return bannedWords.find((word) => {
     const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' ', '\\s+')
     return new RegExp(`(^|\\W)${escaped}($|\\W)`, 'i').test(text)
   })
 }
 
-export default function GrievanceModal({ onClose }) {
+export default function GrievanceModal({ onClose }: CloseProps) {
   const { posts, addPost } = useApp()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('Roads')
   const [ward, setWard] = useState('ward-151')
-  const [media, setMedia] = useState(null)
+  const [media, setMedia] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
   const [mediaReading, setMediaReading] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
-  const readerRef = useRef(null)
+  const readerRef = useRef<FileReader | null>(null)
   const clearModerationError = () => setError((current) => (
     current.startsWith('This demo moderation check flagged') ? '' : current
   ))
@@ -35,7 +37,7 @@ export default function GrievanceModal({ onClose }) {
     return posts.filter((post) => post.ward === ward && words.some((word) => `${post.title} ${post.body}`.toLowerCase().includes(word))).slice(0, 3)
   }, [title, ward, posts])
   useEffect(() => () => readerRef.current?.abort(), [])
-  const readMedia = (file) => {
+  const readMedia = (file: File | null) => {
     readerRef.current?.abort()
     readerRef.current = null
     setError('')
@@ -73,7 +75,7 @@ export default function GrievanceModal({ onClose }) {
     }
     reader.readAsDataURL(file)
   }
-  const submit = (event) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!title.trim() || !description.trim()) {
       setError('Add a title and description before submitting.')

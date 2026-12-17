@@ -1,14 +1,15 @@
+import type { CloseProps, FiltersState } from '../types'
 import { Filter, X } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { departments, wards } from '../data/wards'
 
-function SelectFilter({ label, value, onChange, options }) {
+function SelectFilter({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
   return <label className="filter-field"><span>{label}</span><select value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
 }
 
 export function FilterFields() {
   const { filters, setFilters } = useApp()
-  const update = (key, value) => setFilters({ ...filters, [key]: value })
+  const update = (key: keyof FiltersState, value: string) => setFilters({ ...filters, [key]: value })
   return (
     <>
       <SelectFilter label="Area" value={filters.ward} onChange={(value) => update('ward', value)} options={wards.map(({ id, label }) => ({ value: id, label }))} />
@@ -20,7 +21,7 @@ export function FilterFields() {
   )
 }
 
-export default function Filters({ drawerOpen, onClose }) {
+export default function Filters({ drawerOpen, onClose }: CloseProps & { drawerOpen: boolean }) {
   return (
     <>
       {drawerOpen && <button className="drawer-scrim" onClick={onClose} aria-label="Close filters" />}

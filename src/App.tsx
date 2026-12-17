@@ -1,3 +1,4 @@
+import type { Report } from './types'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { BarChart3, FilePlus2, Flame, Map, MessageSquareText, UserRound, Users } from 'lucide-react'
@@ -41,7 +42,7 @@ export default function App() {
   const [showSuggest, setShowSuggest] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [activePostId, setActivePostId] = useState(null)
+  const [activePostId, setActivePostId] = useState<string | null>(null)
   const [govEmployeeEmail, setGovEmployeeEmail] = useState('')
   const activePost = useMemo(() => posts.find((post) => post.id === activePostId), [posts, activePostId])
   const mobileLinks = govEmployeeEmail ? employeeMobileLinks : residentMobileLinks
@@ -50,7 +51,7 @@ export default function App() {
     const postId = searchParams.get('post')
     setActivePostId(postId && posts.some((post) => post.id === postId) ? postId : null)
   }, [searchParams, posts])
-  const openPost = (post) => setSearchParams({ post: post.id })
+  const openPost = (post: Report) => setSearchParams({ post: post.id })
   const closePost = () => {
     setActivePostId(null)
     if (searchParams.has('post')) setSearchParams({}, { replace: true })
