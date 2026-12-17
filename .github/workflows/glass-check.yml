@@ -28,7 +28,7 @@ jobs:
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/nammanagara-preview.log 2>&1 &
           for attempt in {1..30}; do
-            if curl -fsS http://127.0.0.1:4173/NammaNagara/ > /dev/null; then exit 0; fi
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
             sleep 1
           done
           cat /tmp/nammanagara-preview.log

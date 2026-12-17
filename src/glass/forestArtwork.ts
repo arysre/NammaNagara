@@ -56,5 +56,5 @@ for(let i=0;i<22;i++){
  const x=i*58-20,yy=970+random()*100
  art+=fern(x,yy,1.15+random()*1.5,(random()-.5)*105,pick(['#153c2b','#204e33','#32623d','#426e43','#5c8650']))
 }
-art+='<rect width="1200" height="1050" fill="url(#vignette)"/><rect width="1200" height="1050" filter="url(#grain)" opacity=".065" style="mix-blend-mode:soft-light"/></svg>'
+art+='<rect width="1200" height="1050" fill="url(#vignette)"/><rect width="1200" height="1050" filter="url(#grain)" opacity=".065" style="mix-blend-mode:soft-light"/><g fill="#f3fae9" font-family="Arial, Helvetica, sans-serif" font-size="142" font-weight="700" letter-spacing="-8"><text x="100" y="345">Rooted</text><text x="100" y="482">in green.</text></g></svg>'
 export const forestImage = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art)
