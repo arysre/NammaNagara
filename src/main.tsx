@@ -5,6 +5,8 @@ import App from './App'
 import { AppProvider } from './context/AppContext'
 import './index.css'
 import './experience.css'
+import './glass/frost.css'
+import './glass/civic-glass.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing root element')

@@ -47,8 +47,8 @@ function CityIllustration() {
       <g transform="translate(120 350)"><circle r="18" stroke="#d7edaa" strokeOpacity=".5"/><circle r="7" fill="#d7edaa"/></g>
     </svg>
     <div className="city-art-label"><Radar size={16}/> NEIGHBOURHOOD VIEW <span>ILLUSTRATIVE</span></div>
-    <div className="city-float city-float-top"><span className="city-icon"><MapPin size={19}/></span><div><strong>Local voices</strong><small>Reports, mapped by area</small></div></div>
-    <div className="city-float city-float-bottom"><span className="city-icon done"><CircleCheck size={20}/></span><div><strong>Every update matters.</strong><small>Follow the path to resolution</small></div></div>
+    <div className="city-float city-float-top liquid-frost"><span className="city-icon"><MapPin size={19}/></span><div><strong>Local voices</strong><small>Reports, mapped by area</small></div></div>
+    <div className="city-float city-float-bottom liquid-frost"><span className="city-icon done"><CircleCheck size={20}/></span><div><strong>Every update matters.</strong><small>Follow the path to resolution</small></div></div>
     <span className="city-coordinates">12.9716° N / 77.5946° E</span>
   </div>
 }
@@ -75,7 +75,7 @@ export default function HomePage({ onPost, canPost, employee }: { onPost: () => 
     <a className="landing-skip" href="#/feed">Skip to community feed</a>
     <header className="landing-nav">
       <Link to="/" className="landing-brand"><span className="landing-mark">N<span>.</span></span><span>NammaNagara<small>OUR CITY. OUR VOICE.</small></span></Link>
-      <nav aria-label="Main navigation" className="landing-links"><Link to="/feed">Community</Link><Link to="/map">Issue map</Link><Link to="/analytics">Insights</Link></nav>
+      <nav aria-label="Main navigation" className="landing-links liquid-frost"><Link to="/feed">Community</Link><Link to="/map">Issue map</Link><Link to="/analytics">Insights</Link></nav>
       <Link className="landing-nav-cta" to={employee ? '/gov-desk' : '/feed'}>{employee ? 'Gov desk' : 'Open platform'} <ArrowUpRight size={16}/></Link>
     </header>
     <main>

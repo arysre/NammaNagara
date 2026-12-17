@@ -1,0 +1,51 @@
+
+/* Civic Glass — material system. Dark ink and opaque reading surfaces keep content legible. */
+:root{--glass-ink:#193629;--glass-muted:#485e50;--glass-edge:rgba(255,255,255,.82);--glass-paper:rgba(252,255,249,.80);--glass-shadow:0 18px 48px rgba(28,63,42,.10),0 2px 8px rgba(28,63,42,.06),inset 0 1px 0 #fff;--glass-ease:cubic-bezier(.16,1,.3,1)}
+body{background:radial-gradient(ellipse at 12% 0%,#dbe8d5 0%,transparent 44%),radial-gradient(ellipse at 96% 18%,#d9e8df 0%,transparent 45%),#f4f5ef;background-attachment:fixed}
+.landing{background:radial-gradient(ellipse at 5% 25%,#e8efdf 0%,transparent 45%),radial-gradient(ellipse at 92% 4%,#d5e5da 0%,transparent 45%),radial-gradient(ellipse at 75% 63%,#edf3e6 0%,transparent 36%),#f5f6ef;color:var(--glass-ink)}
+.landing-nav{position:relative;z-index:5}
+.landing-nav .landing-links.liquid-frost{--side:52px;display:flex;gap:0;align-items:center;padding:5px 8px;border-radius:26px;background-color:rgba(255,255,255,.40);border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.95),inset 0 -2px 5px #ffffffa6,0 5px 16px #254a3610;backdrop-filter:blur(12px) saturate(145%);-webkit-backdrop-filter:blur(12px) saturate(145%)}
+.landing-nav .landing-links a{padding:12px 21px;border-radius:22px;min-height:44px;transition:background .22s,color .22s,transform .22s}
+.landing-nav .landing-links a::after{display:none}
+.landing-nav .landing-links a:hover{background:#fff9;color:#173c28}
+.landing-nav .landing-links a:active{transform:scale(.97)}
+.landing-nav-cta{background:#ffffff55;border-color:#ffffffd9;box-shadow:0 3px 12px #254a3610,inset 0 1px 1px #fff;min-height:44px}
+.landing-hero h1{color:#193629}
+.landing-hero h1 em{color:#587c55}
+.landing-hero-copy>p{color:#485e50}
+.landing-button-primary{background:linear-gradient(165deg,#345c40 0%,#1b3828 70%);border:1px solid #254b34;border-radius:14px;box-shadow:inset 0 1px 1px #ffffff52,0 9px 20px #1b382823}
+.landing-button-secondary{border-radius:14px;background:rgba(255,255,255,.44);border-color:#ffffffd9;box-shadow:inset 0 1px 1px white,0 4px 14px #2449360d;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.landing-button-secondary:hover{background:#ffffffa0}
+.landing .city-art{background:radial-gradient(ellipse at 56% 48%,#456f50 0%,#264b37 46%,#183627 100%);border:1px solid #ffffffb5;border-radius:28px;box-shadow:0 28px 60px #19362930,0 3px 6px #19362926,inset 0 1px 1px #ffffff64}
+.city-art::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;box-shadow:inset 0 0 0 1px #f0ffe32b,inset 0 2px 3px #ffffff42,inset 0 -2px 3px #061e1b3d}
+.landing .city-svg{filter:none}
+.landing .city-float.liquid-frost{--side:72px;color:#f7fff1;border:0;z-index:2;border-radius:calc(var(--side)*.2311);background:rgba(255,255,255,.059);-webkit-backdrop-filter:blur(calc(var(--side)*.0411));backdrop-filter:blur(calc(var(--side)*.0411));box-shadow:inset 0 0 0 calc(var(--side)*.008) #fff,inset 0 calc(var(--side)*-.0195) calc(var(--side)*.0255) #ffffff8c,inset 0 calc(var(--side)*.0088) calc(var(--side)*.0152) #ffffffe6,0 calc(var(--side)*.1241) calc(var(--side)*.184) #0000002c,0 calc(var(--side)*.0238) calc(var(--side)*.0335) calc(var(--side)*.0026) #0000001c}
+.landing .city-float small{color:#e2f0df}.landing .city-icon{color:#e6f3dc;background:#ffffff1e;border:1px solid #ffffff4d;border-radius:12px;box-shadow:inset 0 1px 1px #ffffff4d}.landing .city-icon.done{background:#d5eaa8;color:#214e35}
+.landing .city-float strong{font-weight:650;text-shadow:0 1px 2px #142b22}
+.landing .city-art-label,.landing .city-coordinates{color:#e4f0dc}
+.landing .landing-stats{border:0;border-radius:24px;padding:25px 28px;background:rgba(255,255,255,.48);border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.landing .landing-stat>strong{color:#193629}
+.landing .landing-feature{border:1px solid var(--glass-edge);background:linear-gradient(150deg,#ffffffd9,#f7fbf1a8);border-radius:22px;box-shadow:0 12px 30px #254a360b,inset 0 1px 1px #fff}
+.landing .landing-feature:hover{background:#ffffffda;box-shadow:0 18px 34px #254a361b,inset 0 1px 1px #fff}
+.landing .landing-feature-top>span{background:linear-gradient(145deg,#edf6e6,#d8e7d3);box-shadow:inset 0 1px 1px #fff,0 2px 6px #254a3612;border:1px solid #fff9;border-radius:14px}
+.landing .landing-end{border:1px solid #ffffffa8;box-shadow:0 18px 48px #18362722,inset 0 1px 1px #ffffff4d;border-radius:26px}
+.landing .landing-button-light{border-radius:14px;box-shadow:inset 0 1px 1px #fff8,0 5px 12px #172e24a0}
+.dashboard-shell .sidebar{background:rgba(247,251,244,.79);border-right:1px solid #ffffffa6;box-shadow:6px 0 28px #254a3609;backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%)}
+.dashboard-shell .topbar{background:rgba(246,250,243,.76);border-bottom:1px solid #ffffffb5;box-shadow:0 5px 20px #254a360a;backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%)}
+.dashboard-shell .search-field{background:#ffffffa6;border:1px solid #fff;border-radius:12px;box-shadow:inset 0 1px 3px #254a3610}
+.dashboard-shell .nav-active{background:linear-gradient(145deg,#f7fff1,#d7e8d3);box-shadow:inset 0 1px 1px #fff,0 2px 8px #254a3610;border:1px solid #fff9;color:#214e35}
+.dashboard-shell .post-card,.dashboard-shell .metric-card,.dashboard-shell .chart-card,.dashboard-shell .gov-card,.dashboard-shell .filters-panel,.dashboard-shell .context-panel{background:var(--glass-paper);border:1px solid var(--glass-edge);border-radius:18px;box-shadow:0 8px 24px #254a360b,inset 0 1px 1px #fff}
+.dashboard-shell .filters-panel,.dashboard-shell .context-panel{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.dashboard-shell .post-card:hover{background:#fffffff0;border-color:#c3d5c0}
+.dashboard-shell .dashboard-banner{border:1px solid #ffffff8c;border-radius:20px;box-shadow:0 12px 24px #19362920,inset 0 1px 1px #ffffff66}
+.dashboard-shell .primary-button,.dashboard-shell .quiet-button{border-radius:11px}
+.dashboard-shell .primary-button{box-shadow:inset 0 1px 1px #ffffff45}
+.dashboard-shell .quiet-button{background:#ffffff70;border-color:#ffffffc9}
+.dashboard-shell .post-body,.dashboard-shell .page-heading p{color:#485e50}
+.dashboard-shell .mobile-tabbar{background:#f8fbf1d9;backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%)}
+.modal-scrim{background:#16332555;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.modal-surface,.about-dialog,.chat-panel{background:rgba(250,253,247,.94);border:1px solid #fff;border-radius:22px;box-shadow:0 24px 60px #173a2b38,inset 0 1px 1px #fff}
+.chat-toggle{background:linear-gradient(155deg,#41694b,#1b3a2a);border:1px solid #ffffffad;box-shadow:0 8px 22px #1836292e,inset 0 1px 1px #ffffff59}
+@media(max-width:720px){.landing-nav .landing-links.liquid-frost{border-radius:18px;justify-content:space-around;gap:0;padding:4px}.landing-nav .landing-links a{padding:10px 12px;font-size:12px}.landing .city-art{border-radius:21px}.landing .city-float.liquid-frost{--side:54px}.landing .landing-stats{padding:18px 12px;border-radius:18px}.landing .landing-feature{border-radius:18px}.dashboard-shell .mobile-tabbar{background:#f8fbf1ed}.modal-surface{border-radius:22px 22px 0 0}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.landing .city-float.liquid-frost{background:#31573f}.landing-nav .landing-links.liquid-frost{background:#f7faf1}.dashboard-shell .sidebar,.dashboard-shell .topbar,.dashboard-shell .filters-panel,.dashboard-shell .context-panel,.dashboard-shell .mobile-tabbar{background:#f7faf1}}
+@media(prefers-reduced-motion:reduce){.landing :is(a,button),.dashboard-shell :is(a,button){transition:none!important}}
