@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import type { Look } from './liquid-glass.js'
 
-type Props={host:RefObject<HTMLDivElement>;look:Look;onFailure:()=>void;onReady:()=>void}
+type Props={host:RefObject<HTMLDivElement | null>;look:Look;onFailure:()=>void;onReady:()=>void}
 type Sample={x:number;y:number;redX:number;redY:number;blueX:number;blueY:number;light:number;alpha:number}
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 
@@ -110,7 +110,7 @@ export default function CanvasLens({host,look,onFailure,onReady}:Props){
   const move=(event:PointerEvent)=>{if(drag===event.pointerId||(event.pointerType==='mouse'&&!reduced.matches))position(event)}
   const down=(event:PointerEvent)=>{if(event.pointerType==='mouse')return;drag=event.pointerId;canvas!.setPointerCapture(event.pointerId);position(event);event.preventDefault()}
   const up=(event:PointerEvent)=>{if(drag===event.pointerId)drag=null}
-  const leave=()=>{if(drag===null&&!reduced.matches){tx=width*.60;ty=height*.46;wake()}}
+  const leave=(event:PointerEvent)=>{if(event.pointerType==='mouse'&&drag===null&&!reduced.matches){tx=width*.60;ty=height*.46;wake()}}
   const observer=new ResizeObserver(resize);observer.observe(el)
   el.addEventListener('pointermove',move);el.addEventListener('pointerleave',leave)
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up)

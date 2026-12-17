@@ -42,7 +42,7 @@ export default function ForestGlass() {
  }
  return <div className="forest-frame">
    <div className="forest-plate" ref={plate} data-renderer={state} aria-label="Illustrated rainforest with a movable glass lens">
-     <img className="forest-image" data-glass-layer src={forestImage} alt="Layered green woodland with illuminated trunks and ferns"/>
+     <img className="forest-image" data-glass-layer crossOrigin="anonymous" src={forestImage} alt="Layered green woodland with illuminated trunks and ferns"/>
      <div className="forest-caption"><span><Leaf size={16}/> BENGALURU / THE GARDEN CITY</span><span>01 — NATURE</span></div>
      <h2 className="forest-title-sr">Rooted in green.</h2>
      {state==='canvas'&&<CanvasLens host={plate} look={look} onReady={canvasReady} onFailure={canvasFailed}/>}

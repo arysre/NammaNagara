@@ -41,7 +41,8 @@ try{
     const session=await context.newCDPSession(page);
     const start={x:box.x+state.tile.x,y:box.y+state.tile.y};
     await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
-    await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
+    await page.waitForTimeout(100);
+    for(let i=1;i<=8;i++){await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x+(x-start.x)*i/8,y:start.y+(y-start.y)*i/8}]});await page.waitForTimeout(25);}
     await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await page.waitForTimeout(550);
     const tile=await page.evaluate(()=>window.LiquidGlass?.instances[0]?.tile??{x:Number(document.querySelector('.forest-canvas-lens')?.dataset.x),y:Number(document.querySelector('.forest-canvas-lens')?.dataset.y)});
