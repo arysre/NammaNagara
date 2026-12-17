@@ -28,9 +28,10 @@ src/
   components/   Shared navigation, cards, filters, forms, dialogs and helper chat
   context/      App-wide mock report and interaction state
   data/         Bengaluru ward labels and 20 mock reports
-  screens/      Feed, map, trending, analytics, officials' desk and profile views
+  screens/      Home, feed, map, trending, analytics, officials' desk and profile views
   App.tsx       Routes, responsive application shell and shared dialogs
   types.ts      Shared report, filter and interaction types
+  experience.css  Landing page, motion and dashboard refinements
   index.css     Design tokens, component styles and responsive rules
   main.tsx      React entry point
 ```

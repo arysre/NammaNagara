@@ -40,7 +40,7 @@ export default function PostCard({ post, onOpen }: { post: Report; onOpen: OpenR
   const [notice, setNotice] = useState('')
   const handleShare = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
-    const url = `${window.location.origin}${window.location.pathname}#/?post=${encodeURIComponent(post.id)}`
+    const url = `${window.location.origin}${window.location.pathname}#/feed?post=${encodeURIComponent(post.id)}`
     try {
       if (navigator.share) {
         await navigator.share({ title: post.title, text: `NammaNagara report: ${post.title}`, url })
