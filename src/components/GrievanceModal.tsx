@@ -1,3 +1,5 @@
+import type { FormEvent } from 'react'
+import type { CloseProps } from '../types'
 import { FileImage, LoaderCircle, MapPin, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
@@ -7,25 +9,25 @@ const bannedWords = ['spam', 'kill', 'hate speech', 'explicit']
 const maxMediaBytes = 5 * 1024 * 1024
 const wardNumbers = Object.fromEntries(wards.map((ward) => [ward.id, ward.label.match(/\d+/)?.[0] || '000']))
 
-function findBannedWord(text) {
+function findBannedWord(text: string) {
   return bannedWords.find((word) => {
     const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' ', '\\s+')
     return new RegExp(`(^|\\W)${escaped}($|\\W)`, 'i').test(text)
   })
 }
 
-export default function GrievanceModal({ onClose }) {
+export default function GrievanceModal({ onClose }: CloseProps) {
   const { posts, addPost } = useApp()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('Roads')
   const [ward, setWard] = useState('ward-151')
-  const [media, setMedia] = useState(null)
+  const [media, setMedia] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
   const [mediaReading, setMediaReading] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
-  const readerRef = useRef(null)
+  const readerRef = useRef<FileReader | null>(null)
   const clearModerationError = () => setError((current) => (
     current.startsWith('This demo moderation check flagged') ? '' : current
   ))
@@ -35,7 +37,7 @@ export default function GrievanceModal({ onClose }) {
     return posts.filter((post) => post.ward === ward && words.some((word) => `${post.title} ${post.body}`.toLowerCase().includes(word))).slice(0, 3)
   }, [title, ward, posts])
   useEffect(() => () => readerRef.current?.abort(), [])
-  const readMedia = (file) => {
+  const readMedia = (file: File | null) => {
     readerRef.current?.abort()
     readerRef.current = null
     setError('')
@@ -73,7 +75,7 @@ export default function GrievanceModal({ onClose }) {
     }
     reader.readAsDataURL(file)
   }
-  const submit = (event) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!title.trim() || !description.trim()) {
       setError('Add a title and description before submitting.')
@@ -104,9 +106,9 @@ export default function GrievanceModal({ onClose }) {
       <section className="form-modal modal-surface" role="dialog" aria-modal="true" aria-labelledby="grievance-title">
         <div className="modal-topline"><div><span className="eyebrow">New report</span><h2 id="grievance-title">Post a grievance</h2></div><button className="icon-button" onClick={onClose} disabled={checking} aria-label="Close form"><X size={18} /></button></div>
         <form onSubmit={submit} className="grievance-form">
-          <label className="form-field"><span>Title</span><input required maxLength="100" value={title} onChange={(event) => { setTitle(event.target.value); clearModerationError() }} placeholder="What is the issue?" /><small>Be specific about what happened and where.</small></label>
+          <label className="form-field"><span>Title</span><input required maxLength={100} value={title} onChange={(event) => { setTitle(event.target.value); clearModerationError() }} placeholder="What is the issue?" /><small>Be specific about what happened and where.</small></label>
           {title.trim() && <div className="similar-box"><strong>Similar complaints nearby</strong>{matches.length ? matches.map((post) => <div className="similar-item" key={post.id}><span>{post.title}</span><span className={`status-chip status-${post.status.toLowerCase().replaceAll(' ', '-')}`}>{post.status}</span></div>) : <p>No matching complaints found in this ward yet.</p>}</div>}
-          <label className="form-field"><span>Description</span><textarea required rows="4" maxLength="1000" value={description} onChange={(event) => { setDescription(event.target.value); clearModerationError() }} placeholder="Add details that can help the right team respond." /></label>
+          <label className="form-field"><span>Description</span><textarea required rows={4} maxLength={1000} value={description} onChange={(event) => { setDescription(event.target.value); clearModerationError() }} placeholder="Add details that can help the right team respond." /></label>
           <div className="form-row">
             <label className="form-field"><span>Department</span><select value={category} onChange={(event) => setCategory(event.target.value)}>{departments.filter((name) => name !== 'All departments').map((name) => <option key={name}>{name}</option>)}</select></label>
             <label className="form-field"><span>Ward / location</span><select value={ward} onChange={(event) => setWard(event.target.value)}>{wards.filter((item) => item.id !== 'all').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>

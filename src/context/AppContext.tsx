@@ -1,10 +1,37 @@
+import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import type { Comment, FiltersState, Report, Suggestion, TimelineLabel, UpdateStatus } from '../types'
+
+interface AppState {
+  posts: Report[]
+  amplified: string[]
+  affected: string[]
+}
+
+type AppAction =
+  | { type: 'toggle-amplify' | 'toggle-affected' | 'add-comment'; id: string }
+  | { type: 'update-status'; id: string; status: UpdateStatus; date: string }
+  | { type: 'add-post'; post: Report }
+
+interface AppContextValue extends AppState {
+  commentsByPost: Record<string, Comment[]>
+  suggestions: Suggestion[]
+  filters: FiltersState
+  setFilters: Dispatch<SetStateAction<FiltersState>>
+  toggleAmplify: (id: string) => void
+  toggleAffected: (id: string) => void
+  updateStatus: (id: string, status: UpdateStatus) => void
+  addPost: (post: Report) => void
+  addComment: (id: string, text: string) => void
+  addSuggestion: (text: string) => void
+}
+
 import { createContext, useContext, useMemo, useReducer, useState } from 'react'
 import { initialPosts } from '../data/posts'
 
-const AppContext = createContext(null)
-const statusLabels = ['Posted', 'Acknowledged', 'In progress', 'Completed']
+const AppContext = createContext<AppContextValue | null>(null)
+const statusLabels: TimelineLabel[] = ['Posted', 'Acknowledged', 'In progress', 'Completed']
 
-function appReducer(state, action) {
+function appReducer(state: AppState, action: AppAction): AppState {
   if (action.type === 'toggle-amplify' || action.type === 'toggle-affected') {
     const key = action.type === 'toggle-amplify' ? 'amplified' : 'affected'
     const countKey = action.type === 'toggle-amplify' ? 'amplifies' : 'affected'
@@ -38,36 +65,36 @@ function appReducer(state, action) {
   return state
 }
 
-export function AppProvider({ children }) {
+export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, { posts: initialPosts, amplified: [], affected: [] })
-  const [commentsByPost, setCommentsByPost] = useState(() => Object.fromEntries(initialPosts.map((post) => [post.id, [
+  const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>(() => Object.fromEntries(initialPosts.map((post) => [post.id, [
     { name: 'A resident nearby', text: 'I have reported this too. The issue is still there this morning.', time: '2h ago' },
     { name: 'Ward volunteer', text: 'Thanks for documenting the location. I have shared it with the local team.', time: '1h ago' },
   ]])))
-  const [suggestions, setSuggestions] = useState([])
-  const [filters, setFilters] = useState({
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [filters, setFilters] = useState<FiltersState>({
     ward: 'all',
     status: 'All conditions',
     sort: 'Recent',
     department: 'All departments',
     query: '',
   })
-  const toggleAmplify = (id) => dispatch({ type: 'toggle-amplify', id })
-  const toggleAffected = (id) => dispatch({ type: 'toggle-affected', id })
-  const updateStatus = (id, status) => dispatch({ type: 'update-status', id, status, date: new Date().toISOString() })
-  const addPost = (post) => dispatch({ type: 'add-post', post })
-  const addSuggestion = (text) => setSuggestions((current) => [
+  const toggleAmplify = (id: string) => dispatch({ type: 'toggle-amplify', id })
+  const toggleAffected = (id: string) => dispatch({ type: 'toggle-affected', id })
+  const updateStatus = (id: string, status: UpdateStatus) => dispatch({ type: 'update-status', id, status, date: new Date().toISOString() })
+  const addPost = (post: Report) => dispatch({ type: 'add-post', post })
+  const addSuggestion = (text: string) => setSuggestions((current) => [
     { id: `suggestion-${Date.now()}`, text, date: new Date().toISOString() },
     ...current,
   ])
-  const addComment = (id, text) => {
+  const addComment = (id: string, text: string) => {
     setCommentsByPost((current) => ({
       ...current,
       [id]: [...(current[id] || []), { name: 'You', text, time: 'just now' }],
     }))
     dispatch({ type: 'add-comment', id })
   }
-  const value = useMemo(() => ({
+  const value = useMemo<AppContextValue>(() => ({
     posts: state.posts, commentsByPost, suggestions, filters, setFilters, amplified: state.amplified, affected: state.affected, toggleAmplify, toggleAffected,
     updateStatus, addPost, addComment, addSuggestion,
   }), [state, commentsByPost, suggestions, filters])

@@ -6,9 +6,9 @@ const chartColors = ['#788e79', '#b16b53', '#8b9ca2', '#b49763', '#9c8877', '#70
 export default function AnalyticsPage() {
   const { posts } = useApp()
   const { departments, wards, statuses, openCount, completedCount, avgDays } = useMemo(() => {
-    const departmentCounts = new Map()
-    const wardCounts = new Map()
-    const statusCounts = new Map([['Active', 0], ['Acknowledged', 0], ['In progress', 0], ['Completed', 0]])
+    const departmentCounts = new Map<string, number>()
+    const wardCounts = new Map<string, number>()
+    const statusCounts = new Map<string, number>([['Active', 0], ['Acknowledged', 0], ['In progress', 0], ['Completed', 0]])
     let openCount = 0
     let completedCount = 0
     let completedDays = 0
@@ -22,7 +22,7 @@ export default function AnalyticsPage() {
         completedCount += 1
         const posted = new Date(post.time)
         const done = new Date(post.timeline.find((item) => item.label === 'Completed')?.date || post.time)
-        completedDays += Math.max(0, (done - posted) / 86400000)
+        completedDays += Math.max(0, (done.getTime() - posted.getTime()) / 86400000)
       } else {
         openCount += 1
       }

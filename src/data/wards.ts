@@ -1,4 +1,5 @@
-export const wards = [
+import type { Ward } from '../types'
+export const wards: Ward[] = [
   { id: 'all', label: 'All Bengaluru', coords: [12.9716, 77.5946] },
   { id: 'ward-151', label: 'Ward 151 · Koramangala', coords: [12.9346, 77.6113] },
   { id: 'ward-174', label: 'Ward 174 · HSR Layout', coords: [12.9166, 77.6388] },
@@ -21,5 +22,5 @@ export const departments = [
   'Parks and trees',
 ]
 
-export const wardName = (id) => wards.find((ward) => ward.id === id)?.label.replace(/^Ward \d+ · /, '') || 'Bengaluru'
-export const wardCoordinates = (id) => wards.find((ward) => ward.id === id)?.coords || wards[0].coords
+export const wardName = (id: string) => wards.find((ward) => ward.id === id)?.label.replace(/^Ward \d+ · /, '') || 'Bengaluru'
+export const wardCoordinates = (id: string) => wards.find((ward) => ward.id === id)?.coords || wards[0].coords

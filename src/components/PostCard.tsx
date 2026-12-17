@@ -1,8 +1,10 @@
+import type { KeyboardEvent, MouseEvent } from 'react'
+import type { Criticality, FiltersState, OpenReport, Report } from '../types'
 import { Check, MessageCircle, Share2, ThumbsUp, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 
-export function formatRelative(dateString) {
+export function formatRelative(dateString: string) {
   const minutes = Math.max(1, Math.floor((Date.now() - new Date(dateString).getTime()) / 60000))
   if (minutes < 60) return `${minutes}m ago`
   const hours = Math.floor(minutes / 60)
@@ -11,11 +13,11 @@ export function formatRelative(dateString) {
   return `${days}d ago`
 }
 
-function score(criticality) {
+function score(criticality: Criticality) {
   return { Low: 1, Medium: 2, High: 3, Critical: 4 }[criticality] || 1
 }
 
-export function filterAndSortPosts(posts, filters, mode = 'feed') {
+export function filterAndSortPosts(posts: Report[], filters: FiltersState, mode: 'feed' | 'trending' = 'feed') {
   const search = filters.query.trim().toLowerCase()
   const filtered = posts.filter((post) => {
     const matchesQuery = !search || `${post.title} ${post.body} ${post.area} ${post.department} ${post.author}`.toLowerCase().includes(search)
@@ -29,16 +31,16 @@ export function filterAndSortPosts(posts, filters, mode = 'feed') {
     if (sort === 'Most amplified') return b.amplifies - a.amplifies
     if (sort === 'AI critical score') return score(b.criticality) - score(a.criticality) || b.amplifies - a.amplifies
     if (sort === 'Most affected') return b.affected - a.affected
-    return new Date(b.time) - new Date(a.time)
+    return new Date(b.time).getTime() - new Date(a.time).getTime()
   })
 }
 
-export default function PostCard({ post, onOpen }) {
+export default function PostCard({ post, onOpen }: { post: Report; onOpen: OpenReport }) {
   const { amplified, affected, toggleAmplify, toggleAffected } = useApp()
   const [notice, setNotice] = useState('')
-  const handleShare = async (event) => {
+  const handleShare = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
-    const url = `${window.location.origin}${window.location.pathname}#/?post=${encodeURIComponent(post.id)}`
+    const url = `${window.location.origin}${window.location.pathname}#/feed?post=${encodeURIComponent(post.id)}`
     try {
       if (navigator.share) {
         await navigator.share({ title: post.title, text: `NammaNagara report: ${post.title}`, url })
@@ -50,12 +52,12 @@ export default function PostCard({ post, onOpen }) {
         throw new Error('Sharing is not available in this browser.')
       }
     } catch (error) {
-      if (error?.name !== 'AbortError') setNotice('Could not share')
+      if (!(error instanceof Error && error.name === 'AbortError')) setNotice('Could not share')
     }
     window.setTimeout(() => setNotice(''), 2200)
   }
-  const stop = (event) => event.stopPropagation()
-  const handleKeyDown = (event) => {
+  const stop = (event: MouseEvent<HTMLDivElement>) => event.stopPropagation()
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target !== event.currentTarget) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()

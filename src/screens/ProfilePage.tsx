@@ -1,7 +1,8 @@
+import type { OpenReport } from '../types'
 import { useApp } from '../context/AppContext'
 import PostCard from '../components/PostCard'
 
-export default function ProfilePage({ onOpenPost, employeeEmail, onEmployeeSignOut }) {
+export default function ProfilePage({ onOpenPost, employeeEmail, onEmployeeSignOut }: { onOpenPost: OpenReport; employeeEmail: string; onEmployeeSignOut: () => void }) {
   const { posts, affected } = useApp()
   const myPosts = posts.filter((post) => post.author === 'Aarav K')
   const affectedPosts = posts.filter((post) => affected.includes(post.id))

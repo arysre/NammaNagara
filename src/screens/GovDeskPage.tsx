@@ -1,20 +1,22 @@
+import type { FormEvent } from 'react'
+import type { Report, UpdateStatus } from '../types'
 import { Check, Clock3, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { departments } from '../data/wards'
 import { formatRelative } from '../components/PostCard'
 
-const nextStatuses = ['Acknowledged', 'In progress', 'Completed']
+const nextStatuses: UpdateStatus[] = ['Acknowledged', 'In progress', 'Completed']
 const govInEmail = /^[^\s@]+@(?:[a-z0-9-]+\.)*gov\.in$/i
 
-export default function GovDeskPage({ employeeEmail, onSignIn, onSignOut }) {
+export default function GovDeskPage({ employeeEmail, onSignIn, onSignOut }: { employeeEmail?: string; onSignIn?: (email: string) => void; onSignOut?: () => void }) {
   const { posts, suggestions, updateStatus } = useApp()
   const [department, setDepartment] = useState('Roads')
   const [notice, setNotice] = useState('')
   const [email, setEmail] = useState('')
   const [accessError, setAccessError] = useState('')
-  const list = posts.filter((post) => department === 'All departments' || post.department === department).sort((a, b) => new Date(b.time) - new Date(a.time))
-  const submitAccess = (event) => {
+  const list = posts.filter((post) => department === 'All departments' || post.department === department).sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
+  const submitAccess = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const normalizedEmail = email.trim().toLowerCase()
     if (!govInEmail.test(normalizedEmail)) {
@@ -22,9 +24,9 @@ export default function GovDeskPage({ employeeEmail, onSignIn, onSignOut }) {
       return
     }
     setAccessError('')
-    onSignIn(normalizedEmail)
+    onSignIn?.(normalizedEmail)
   }
-  const update = (post, status) => {
+  const update = (post: Report, status: UpdateStatus) => {
     updateStatus(post.id, status)
     setNotice(`${post.title} marked ${status.toLowerCase()}.`)
     window.setTimeout(() => setNotice(''), 2400)
@@ -55,7 +57,7 @@ export default function GovDeskPage({ employeeEmail, onSignIn, onSignOut }) {
           : <div className="empty-state compact-empty"><h2>No suggestions yet</h2><p>Feature ideas submitted by residents will appear here during this demo session.</p></div>}
       </section>
       <div className="gov-list">{list.map((post) => {
-        const next = nextStatuses[nextStatuses.indexOf(post.status) + 1]
+        const next = nextStatuses[nextStatuses.findIndex((status) => status === post.status) + 1]
         return <article className="gov-card" key={post.id}><div className="gov-card-top"><div><span className="eyebrow">{post.wardNumber} · {post.area}</span><h2>{post.title}</h2></div><span className={`status-chip status-${post.status.toLowerCase().replaceAll(' ', '-')}`}>{post.status}</span></div><p>{post.body}</p><div className="gov-card-footer"><span><Clock3 size={14} />{formatRelative(post.time)}</span><span><Users size={14} />{post.affected} affected</span><span className="department-chip">{post.department}</span><div className="gov-actions">{next && <button className="primary-button" onClick={() => update(post, next)}>Mark {next}</button>}</div></div></article>
       })}</div>
     </section>

@@ -1,18 +1,20 @@
+import type { FormEvent } from 'react'
+import type { CloseProps, Report, TimelineLabel } from '../types'
 import { Check, Clock3, MessageCircle, Send, X } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { formatRelative } from './PostCard'
 
-const timelineOrder = ['Posted', 'Acknowledged', 'In progress', 'Completed']
-const displayDate = (date) => new Date(date).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+const timelineOrder: TimelineLabel[] = ['Posted', 'Acknowledged', 'In progress', 'Completed']
+const displayDate = (date: string) => new Date(date).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
-export default function DetailModal({ post, onClose }) {
+export default function DetailModal({ post, onClose }: CloseProps & { post: Report }) {
   const { addComment, commentsByPost } = useApp()
   const comments = commentsByPost[post?.id] || []
   const [draft, setDraft] = useState('')
   if (!post) return null
-  const currentIndex = timelineOrder.indexOf(post.status)
-  const sendComment = (event) => {
+  const currentIndex = timelineOrder.findIndex((label) => label === post.status)
+  const sendComment = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!draft.trim()) return
     addComment(post.id, draft.trim())
