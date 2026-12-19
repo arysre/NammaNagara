@@ -1,9 +1,11 @@
 /**
- * Shared viewport-scene renderer. The clear crystal bevel is adapted from
- * Charles Liquid Glass (MIT, Charles Liu; see LICENSE-charles.txt).
- * A single WebGL 2 context produces each real panel's material. DOM content
- * is not rasterized: live text, charts, controls, accessibility remain intact.
- * The source texture is the actual site background plus the live hero canvas.
+ * Optical glass for real DOM surfaces.
+ * WebGL 2 (or 1) generates an inward-refraction field and an independent
+ * specular rim from a rounded-rectangle SDF. The browser compositor applies
+ * the resulting SVG displacement to the ACTUAL backdrop, including moving DOM.
+ * No screen capture, per-frame pixel copying, transparent overlay canvas, or
+ * replacement of interactive HTML. Charles Liquid Glass crystal-inspired
+ * bevel falloff; MIT attribution is retained in LICENSE-charles.txt.
  */
 const vertex = `#version 300 es
 in vec2 aPos;
@@ -11,189 +13,198 @@ out vec2 vUv;
 void main(){vUv=aPos*.5+.5;gl_Position=vec4(aPos,0.,1.);}`
 const fragment = `#version 300 es
 precision highp float;
-uniform sampler2D uScene;
-uniform vec2 uViewport,uOrigin,uSize,uPointer;
-uniform float uRadius,uDark,uOverlay,uTint,uTime;
-in vec2 vUv; out vec4 outColor;
-float rounded(vec2 p,vec2 b,float r){
+uniform vec2 uSize;
+uniform float uRadius,uDepth,uMode,uGloss;
+in vec2 vUv;out vec4 outColor;
+float box(vec2 p,vec2 b,float r){
   vec2 q=abs(p)-b+vec2(r);
   return length(max(q,0.))+min(max(q.x,q.y),0.)-r;
 }
-vec3 scene(vec2 p){return texture(uScene,clamp(p/uViewport,vec2(.001),vec2(.999))).rgb;}
 void main(){
-  vec2 pixel=vec2(vUv.x,1.-vUv.y)*uSize;
-  vec2 p=pixel-uSize*.5;
-  float radius=min(uRadius,min(uSize.x,uSize.y)*.5);
-  float sd=rounded(p,uSize*.5,radius);
-  float edge=max(0.,-sd);
-  float bevel=clamp(min(uSize.x,uSize.y)*.19,8.,26.);
-  float t=clamp(1.-edge/bevel,0.,1.);
-  // Crystal's 3.53 exponent gives sharp, inward refraction at the bevel.
-  vec2 n=normalize(vec2(rounded(p+vec2(.6,0.),uSize*.5,radius)-rounded(p-vec2(.6,0.),uSize*.5,radius),rounded(p+vec2(0.,.6),uSize*.5,radius)-rounded(p-vec2(0.,.6),uSize*.5,radius))+vec2(.00001));
-  float k=clamp(min(uSize.x,uSize.y)*.29,9.,35.)*pow(t,3.53);
-  vec2 q=uOrigin+pixel;
-  vec3 col=vec3(scene(q-n*k*1.009).r,scene(q-n*k).g,scene(q-n*k*.991).b);
-  vec3 tint=mix(vec3(.945,.98,.91),vec3(.07,.22,.15),uDark);
-  col=mix(col,tint,uTint);
-  // Smooth, directional specular highlight and a second, inner lip.
-  float face=dot(n,normalize(vec2(-.42,-.91)));
-  float facing=.42+.58*max(face,0.);
-  float light=pow(t,1.65)*(.075+.17*max(face,0.));
-  float rim=exp(-pow((edge-.7)/.85,2.))*(.36+.49*facing);
-  float lip=exp(-pow((edge-2.75)/1.3,2.))*(.06+.12*max(-face,0.));
-  float darkline=exp(-pow((edge-7.)/3.7,2.))*.12;
-  float glint=exp(-length((q-uPointer)/vec2(260.,180.)))*pow(t,2.)*.16;
-  col=mix(col,vec3(1.,1.,.96),clamp(light+rim+lip+glint,0.,.91));
-  col=mix(col,vec3(.08,.25,.15),darkline*(1.-uDark*.55));
-  float alpha=(1.-smoothstep(-.35,.55,sd))*mix(uOverlay,1.,pow(t,1.8)*.63);
-  outColor=vec4(col,alpha);
+  vec2 p=vec2(vUv.x,1.-vUv.y)*uSize-uSize*.5;
+  float d=box(p,uSize*.5,uRadius),e=max(-d,0.);
+  vec2 n=normalize(vec2(box(p+vec2(.5,0.),uSize*.5,uRadius)-box(p-vec2(.5,0.),uSize*.5,uRadius),box(p+vec2(0.,.5),uSize*.5,uRadius)-box(p-vec2(0.,.5),uSize*.5,uRadius))+vec2(.00001));
+  float t=clamp(1.-e/uDepth,0.,1.);
+  float bend=pow(t,3.53);
+  if(uMode<.5){
+    // R/G are the signed displacement. B is a mask for the crisp optical rim.
+    outColor=vec4(vec2(.5)-n*bend*.498,smoothstep(.18,.75,t),1.);
+    return;
+  }
+  float top=dot(n,normalize(vec2(-.38,-.92)));
+  float rim=exp(-pow((e-.85)/.8,2.))*(.28+.54*max(top,0.));
+  float lip=exp(-pow((e-2.8)/1.15,2.))*(.04+.19*max(-top,0.));
+  float shade=exp(-pow((e-5.6)/2.25,2.))*(.075+.06*max(-top,0.));
+  float glint=exp(-pow((e-1.7)/1.25,2.))*.12*max(top,0.);
+  float a=clamp(rim+lip+shade+glint,0.,.9)*(1.-smoothstep(-.2,.7,d));
+  vec3 c=mix(vec3(.12,.31,.21),vec3(1.,1.,.97),clamp((rim+lip+glint)/max(.001,rim+lip+shade+glint),0.,1.));
+  outColor=vec4(c,a*uGloss);
 }`
 
-function makeCanvas(className:string) {
-  const c=document.createElement('canvas')
-  c.className=className;c.setAttribute('aria-hidden','true');return c
-}
-export function installWebGLMaterial() {
-  const glCanvas=makeCanvas('webgl-render-buffer')
-  const gl=glCanvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'})
-  if(!gl){document.documentElement.dataset.glassRenderer='fallback';return}
-  const compile=(kind:number,source:string)=>{
-    const shader=gl.createShader(kind)!
-    gl.shaderSource(shader,source);gl.compileShader(shader)
-    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader)||'Shader error')
-    return shader
-  }
-  let program:WebGLProgram
+type Maps={displacement:string,rim:string}
+type Geometry={w:number,h:number,r:number,depth:number,gloss:number}
+function buildGenerator():{renderer:string,generate:(g:Geometry)=>Maps}|null{
+  const canvas=document.createElement('canvas')
+  const attrs:WebGLContextAttributes={alpha:true,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:true,powerPreference:'low-power'}
+  let gl:WebGLRenderingContext|WebGL2RenderingContext|null=canvas.getContext('webgl2',attrs)
+  const modern=!!gl
+  if(!gl)gl=canvas.getContext('webgl',attrs)
+  if(!gl)return null
+  const gpu=gl
   try{
-    program=gl.createProgram()!
-    gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment))
-    gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'Link failed')
-  }catch(e){console.warn('Liquid glass WebGL2 fallback:',e);document.documentElement.dataset.glassRenderer='fallback';return}
-  glCanvas.width=1000;glCanvas.height=800
-  gl.useProgram(program)
-  const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
-  const pos=gl.getAttribLocation(program,'aPos');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0)
-  const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex)
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-  const uni=(n:string)=>gl.getUniformLocation(program,n)
-  const u={scene:uni('uScene'),viewport:uni('uViewport'),origin:uni('uOrigin'),size:uni('uSize'),pointer:uni('uPointer'),radius:uni('uRadius'),dark:uni('uDark'),overlay:uni('uOverlay'),tint:uni('uTint'),time:uni('uTime')}
-  gl.uniform1i(u.scene,0)
-  const backdrop=makeCanvas('webgl-scene-background'),source=makeCanvas('webgl-scene-source')
-  const bg=backdrop.getContext('2d'),ctx=source.getContext('2d')
-  if(!bg||!ctx)return
-  document.body.prepend(backdrop)
-  document.documentElement.dataset.glassRenderer='webgl2'
-  const surfaces=new Map<HTMLElement,{canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,visible:boolean}>()
-  const selector='.uc-nav,.uc-hero .uc-button,.uc-pill,.uc-report,.uc-category,.uc-steps article,.uc-stat-grid>div,.uc-faq details,.uc-tabs,.uc-center-actions .uc-button,.uc-footer-cta .uc-button,.dashboard-shell .sidebar,.dashboard-shell .topbar,.dashboard-shell .post-card,.dashboard-shell .metric-card,.dashboard-shell .chart-card,.dashboard-shell .gov-card,.dashboard-shell .filters-panel,.dashboard-shell .context-panel,.dashboard-shell .gov-toolbar,.dashboard-shell .gov-access-card,.dashboard-shell .profile-header,.dashboard-shell .profile-tabs,.dashboard-shell .mobile-tabbar,.dashboard-shell .feed-toolbar,.dashboard-shell .map-legend,.dashboard-shell .empty-state,.modal-surface,.chat-panel,.about-dialog,.chat-toggle'
-  const still=matchMedia('(prefers-reduced-motion:reduce)'),mobile=matchMedia('(max-width:767px)')
-  let vw=1,vh=1,ratio=1,raf=0,dirty=true,active=true,heroVisible=false,last=0
-  let pointer=[-1000,-1000]
-  function paintBackground(){
-    bg!.setTransform(ratio,0,0,ratio,0,0)
-    bg!.fillStyle='#dfe9db';bg!.fillRect(0,0,vw,vh)
-    const glow=(x:number,y:number,r:number,a:string,b:string)=>{
-      const g=bg!.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,a);g.addColorStop(1,b);bg!.fillStyle=g;bg!.fillRect(0,0,vw,vh)
+    const compile=(kind:number,src:string)=>{
+      const shader=gpu.createShader(kind)!
+      const source=modern?src:src.replace('#version 300 es\n','').replace('in vec2 aPos;','attribute vec2 aPos;').replace('out vec2 vUv;','varying vec2 vUv;').replace('in vec2 vUv;out vec4 outColor;','varying vec2 vUv;').replace(/outColor/g,'gl_FragColor')
+      gpu.shaderSource(shader,source);gpu.compileShader(shader)
+      if(!gpu.getShaderParameter(shader,gpu.COMPILE_STATUS))throw new Error(gpu.getShaderInfoLog(shader)||'Glass shader compilation failed')
+      return shader
     }
-    glow(vw*.08,vh*.12,vw*.67,'#9cbaa3','#9cbaa300')
-    glow(vw*.96,vh*.42,vw*.72,'#a3c1b4','#a3c1b400')
-    glow(vw*.48,vh*.96,vw*.64,'#e7edc8','#e7edc800')
-    // Low-contrast curving contour lines in the real backdrop reveal physical bending.
-    bg!.lineWidth=1.15
-    for(let i=-4;i<15;i++){
-      bg!.strokeStyle=i%3===0?'#eef7e789':'#436e4c13'
-      bg!.beginPath()
-      bg!.moveTo(-20,vh*.15+i*38)
-      bg!.bezierCurveTo(vw*.2,vh*.16+i*51,vw*.67,vh*.77+i*28,vw+20,vh*.27+i*44)
-      bg!.stroke()
-    }
-  }
-  function resize(){
-    vw=window.innerWidth;vh=window.innerHeight;ratio=Math.min(1,1100/vw,850/vh)
-    backdrop.width=source.width=Math.max(1,Math.round(vw*ratio));backdrop.height=source.height=Math.max(1,Math.round(vh*ratio))
-    paintBackground();dirty=true;schedule()
-  }
-  function paintScene(){
-    ctx!.setTransform(ratio,0,0,ratio,0,0)
-    ctx!.drawImage(backdrop,0,0,vw,vh)
-    const hero=document.querySelector<HTMLElement>('.uc-hero')
-    heroVisible=false
-    if(hero){
-      const r=hero.getBoundingClientRect()
-      if(r.bottom>0&&r.top<vh){
-        heroVisible=true
-        const linear=ctx!.createLinearGradient(0,r.top,0,r.bottom)
-        linear.addColorStop(0,'#122d23');linear.addColorStop(.44,'#19382a');linear.addColorStop(.77,'#52775a');linear.addColorStop(1,'#c9d9c0')
-        ctx!.fillStyle=linear;ctx!.fillRect(r.x,r.y,r.width,r.height)
-        const rad=ctx!.createRadialGradient(r.x+r.width*.5,r.bottom,0,r.x+r.width*.5,r.bottom,r.height*.65)
-        rad.addColorStop(0,'#dce8d8');rad.addColorStop(.45,'#a1b89caa');rad.addColorStop(1,'#a1b89c00')
-        ctx!.fillStyle=rad;ctx!.fillRect(r.x,r.y,r.width,r.height)
-        const live=hero.querySelector<HTMLCanvasElement>('.uc-field canvas')
-        if(live){const a=live.getBoundingClientRect();ctx!.drawImage(live,a.x,a.y,a.width,a.height)}
+    const program=gpu.createProgram()!
+    gpu.attachShader(program,compile(gpu.VERTEX_SHADER,vertex));gpu.attachShader(program,compile(gpu.FRAGMENT_SHADER,fragment))
+    gpu.linkProgram(program)
+    if(!gpu.getProgramParameter(program,gpu.LINK_STATUS))throw new Error(gpu.getProgramInfoLog(program)||'Glass shader link failed')
+    gpu.useProgram(program)
+    const buffer=gpu.createBuffer();gpu.bindBuffer(gpu.ARRAY_BUFFER,buffer)
+    gpu.bufferData(gpu.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gpu.STATIC_DRAW)
+    const pos=gpu.getAttribLocation(program,'aPos')
+    gpu.enableVertexAttribArray(pos);gpu.vertexAttribPointer(pos,2,gpu.FLOAT,false,0,0)
+    const size=gpu.getUniformLocation(program,'uSize'),radius=gpu.getUniformLocation(program,'uRadius'),depth=gpu.getUniformLocation(program,'uDepth'),mode=gpu.getUniformLocation(program,'uMode'),gloss=gpu.getUniformLocation(program,'uGloss')
+    return {renderer:modern?'webgl2':'webgl1',generate(g){
+      if(gpu.isContextLost())throw new Error('Glass rendering context lost')
+      const density=Math.min(1,760/g.w,380/g.h)
+      canvas.width=Math.max(2,Math.round(g.w*density));canvas.height=Math.max(2,Math.round(g.h*density))
+      gpu.viewport(0,0,canvas.width,canvas.height)
+      gpu.uniform2f(size,g.w,g.h);gpu.uniform1f(radius,g.r);gpu.uniform1f(depth,g.depth);gpu.uniform1f(gloss,g.gloss)
+      const render=(m:number)=>{
+        gpu.uniform1f(mode,m);gpu.drawArrays(gpu.TRIANGLE_STRIP,0,4)
+        return canvas.toDataURL('image/png')
       }
+      return {displacement:render(0),rim:render(1)}
+    }}
+  }catch(error){console.warn('Glass shader fallback:',error);return null}
+}
+
+// Matching CPU-generated displacement field for environments with no GL.
+function cpuMaps(g:Geometry):Maps{
+  const c=document.createElement('canvas'),density=Math.min(1,620/g.w,300/g.h)
+  c.width=Math.max(2,Math.round(g.w*density));c.height=Math.max(2,Math.round(g.h*density))
+  const ctx=c.getContext('2d')!
+  const image=ctx.createImageData(c.width,c.height),rim=ctx.createImageData(c.width,c.height)
+  const clamp=(v:number)=>Math.max(0,Math.min(1,v))
+  const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
+  const gauss=(x:number)=>Math.exp(-x*x)
+  for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++){
+    const x=(i+.5)*g.w/c.width-g.w/2,y=(j+.5)*g.h/c.height-g.h/2
+    const qx=Math.abs(x)-g.w/2+g.r,qy=Math.abs(y)-g.h/2+g.r
+    const vx=Math.max(0,qx),vy=Math.max(0,qy),len=Math.hypot(vx,vy)
+    const d=len+Math.min(Math.max(qx,qy),0)-g.r,e=Math.max(-d,0)
+    const nx=(len?vx/len:qx>qy?1:0)*Math.sign(x),ny=(len?vy/len:qy>=qx?1:0)*Math.sign(y)
+    const t=clamp(1-e/g.depth),bend=Math.pow(t,3.53),k=(j*c.width+i)*4
+    image.data[k]=Math.round(127.5-127*nx*bend);image.data[k+1]=Math.round(127.5-127*ny*bend)
+    image.data[k+2]=Math.round(255*smooth(.18,.75,t));image.data[k+3]=255
+    const top=nx*(-.382)+ny*(-.924)
+    const hi=gauss((e-.85)/.8)*(.28+.54*Math.max(top,0))+gauss((e-2.8)/1.15)*(.04+.19*Math.max(-top,0))+gauss((e-1.7)/1.25)*.12*Math.max(top,0)
+    const shade=gauss((e-5.6)/2.25)*(.075+.06*Math.max(-top,0)),a=hi+shade,m=clamp(hi/Math.max(.001,a))
+    rim.data[k]=Math.round(31+224*m);rim.data[k+1]=Math.round(79+176*m);rim.data[k+2]=Math.round(54+193*m);rim.data[k+3]=Math.round(255*Math.min(.9,a)*g.gloss*(1-smooth(-.2,.7,d)))
+  }
+  ctx.putImageData(image,0,0);const displacement=c.toDataURL('image/png')
+  ctx.putImageData(rim,0,0);return {displacement,rim:c.toDataURL('image/png')}
+}
+
+export function installWebGLMaterial(){
+  const root=document.getElementById('root')!
+  const mode=new URLSearchParams(location.search).get('renderer')
+  let generator=mode==='cpu'?null:buildGenerator()
+  const canDisplace=CSS.supports('backdrop-filter','url(#glass-probe)')
+  const svgNS='http://www.w3.org/2000/svg'
+  const make=(tag:string,attributes:Record<string,string|number>={})=>{
+    const el=document.createElementNS(svgNS,tag)
+    Object.entries(attributes).forEach(([k,v])=>el.setAttribute(k,String(v)))
+    return el
+  }
+  const svg=make('svg',{class:'liquid-filter-defs','aria-hidden':'true',width:0,height:0}),defs=make('defs')
+  svg.append(defs);document.body.prepend(svg)
+  document.documentElement.dataset.glassRenderer=generator?.renderer||'cpu'
+  document.documentElement.dataset.glassBackdrop=canDisplace?'live-svg':'css'
+  const selector='.uc-nav,.uc-hero .uc-button,.uc-pill,.uc-report,.uc-category,.uc-steps article,.uc-stat-grid>div,.uc-faq details,.uc-tabs,.uc-center-actions .uc-button,.uc-footer-cta .uc-button,.dashboard-shell .sidebar,.dashboard-shell .topbar,.dashboard-shell .post-card,.dashboard-shell .metric-card,.dashboard-shell .chart-card,.dashboard-shell .gov-card,.dashboard-shell .filters-panel,.dashboard-shell .context-panel,.dashboard-shell .gov-toolbar,.dashboard-shell .gov-access-card,.dashboard-shell .profile-header,.dashboard-shell .profile-tabs,.dashboard-shell .mobile-tabbar,.dashboard-shell .feed-toolbar,.dashboard-shell .map-legend,.dashboard-shell .map-empty,.dashboard-shell .empty-state,.dashboard-shell .suggestion-card,.modal-surface,.chat-panel,.about-dialog,.chat-toggle'
+  type SurfaceRecord={visible:boolean,key?:string,filter?:SVGElement}
+  const records=new Map<HTMLElement,SurfaceRecord>(),cache=new Map<string,Maps>()
+  const small=matchMedia('(max-width:767px)')
+  let sequence=0,queued=false
+  function clear(el:HTMLElement,r:SurfaceRecord){
+    r.filter?.remove();r.filter=undefined;r.key=undefined
+    el.removeAttribute('data-optical-glass');el.removeAttribute('data-live-refraction')
+    el.style.removeProperty('--glass-rim-texture');el.style.removeProperty('--glass-live-filter')
+  }
+  function maps(g:Geometry,key:string){
+    const prior=cache.get(key);if(prior)return prior
+    let result:Maps
+    try{result=generator?generator.generate(g):cpuMaps(g)}catch(error){
+      console.warn('Glass GPU recovery:',error);generator=null
+      document.documentElement.dataset.glassRenderer='cpu';result=cpuMaps(g)
     }
-    gl!.activeTexture(gl!.TEXTURE0);gl!.bindTexture(gl!.TEXTURE_2D,tex)
-    gl!.texImage2D(gl!.TEXTURE_2D,0,gl!.RGBA,gl!.RGBA,gl!.UNSIGNED_BYTE,source)
-    gl!.uniform2f(u.viewport,vw,vh);gl!.uniform2f(u.pointer,pointer[0],pointer[1])
+    if(cache.size>=48)cache.delete(cache.keys().next().value!)
+    cache.set(key,result);return result
   }
-  function configure(el:HTMLElement,s:{canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,visible:boolean}){
-    if(!s.canvas.isConnected)el.prepend(s.canvas)
-    if(!el.hasAttribute('data-webgl-glass')){
-      if(getComputedStyle(el).position==='static')el.classList.add('webgl-positioned')
-      el.setAttribute('data-webgl-glass','')
+  function apply(el:HTMLElement,r:SurfaceRecord){
+    const w=el.offsetWidth,h=el.offsetHeight;if(w<4||h<4)return
+    const radius=Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius)||0,w/2,h/2)
+    const short=Math.min(w,h),depth=Math.min(25,Math.max(8,short*.24))
+    const nav=el.matches('.uc-nav,.topbar,.mobile-tabbar,.sidebar,.modal-surface,.chat-panel,.about-dialog')
+    const shift=Math.min(small.matches?22:34,Math.max(7,short*.43))
+    const gloss=el.matches(".uc-nav,.uc-hero .uc-button,.uc-pill,.chat-toggle")?1:nav?.74:.55
+    const geometry={w,h,r:radius,depth,gloss}
+    const mapKey=[w,h,radius,depth,gloss].join(':')
+    const key=mapKey+':'+nav+':'+shift
+    if(r.key===key)return
+    clear(el,r)
+    const texture=maps(geometry,mapKey)
+    el.style.setProperty('--glass-rim-texture','url("'+texture.rim+'")')
+    el.setAttribute('data-optical-glass','')
+    if(canDisplace){
+      const id='optical-glass-'+sequence++
+      const f=make('filter',{id,filterUnits:'objectBoundingBox',primitiveUnits:'userSpaceOnUse',x:'0%',y:'0%',width:'100%',height:'100%','color-interpolation-filters':'sRGB'})
+      const map=make('feImage',{href:texture.displacement,x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'glass-field'})
+      // Both channels use the actual DOM backdrop supplied by the browser.
+      const warp=make('feDisplacementMap',{in:'SourceGraphic',in2:'glass-field',scale:shift*2,xChannelSelector:'R',yChannelSelector:'G',result:'bent'})
+      f.append(map,warp)
+      if(nav){
+        // Keep the optical bevel sharp while gently softening underlying text
+        // in the centre, preventing duplicate navigation labels on scroll.
+        const edgeMask=make('feColorMatrix',{in:'glass-field',type:'matrix',values:'0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0',result:'bevel-mask'})
+        const soft=make('feGaussianBlur',{in:'bent',stdDeviation:3.5,result:'soft-centre'})
+        const edge=make('feComposite',{in:'bent',in2:'bevel-mask',operator:'in',result:'sharp-rim'})
+        const centre=make('feComposite',{in:'soft-centre',in2:'bevel-mask',operator:'out',result:'centre'})
+        const combine=make('feComposite',{in:'sharp-rim',in2:'centre',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0})
+        f.append(edgeMask,soft,edge,centre,combine)
+      }
+      defs.append(f);r.filter=f
+      el.style.setProperty('--glass-live-filter','url(#'+id+') saturate(118%)')
+      el.setAttribute('data-live-refraction','')
     }
+    r.key=key
   }
-  function drawSurface(el:HTMLElement,s:{canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,visible:boolean}){
-    const r=el.getBoundingClientRect();if(r.width<3||r.height<3)return
-    configure(el,s)
-    const scale=Math.min(mobile.matches?.85:1.15,1000/r.width,800/r.height)
-    const w=Math.max(2,Math.ceil(r.width*scale)),h=Math.max(2,Math.ceil(r.height*scale))
-    if(s.canvas.width!==w||s.canvas.height!==h){s.canvas.width=w;s.canvas.height=h}
-    const dark=el.matches('.uc-nav:not(.uc-nav-light),.uc-pill,.uc-button.ghost,.uc-button.dark,.chat-toggle')
-    const overlay=el.matches('.uc-nav,.topbar,.mobile-tabbar,.sidebar,.chat-panel,.modal-surface,.about-dialog')?.66:.94
-    const tint=dark?.37:el.matches('.uc-button,.uc-tabs')?.38:el.matches('.modal-surface,.chat-panel,.about-dialog')?.81:.61
-    gl!.viewport(0,0,w,h);gl!.uniform2f(u.origin,r.left,r.top);gl!.uniform2f(u.size,r.width,r.height)
-    gl!.uniform1f(u.radius,parseFloat(getComputedStyle(el).borderTopLeftRadius)||0)
-    gl!.uniform1f(u.dark,dark?1:0);gl!.uniform1f(u.overlay,overlay);gl!.uniform1f(u.tint,tint)
-    gl!.drawArrays(gl!.TRIANGLE_STRIP,0,4)
-    s.ctx.clearRect(0,0,w,h);s.ctx.drawImage(glCanvas,0,glCanvas.height-h,w,h,0,0,w,h)
-  }
-  const rank=(el:HTMLElement)=>el.matches('.uc-nav,.topbar,.sidebar,.mobile-tabbar,.modal-surface,.chat-panel,.about-dialog')?0:1
-  function render(time:number){
-    raf=0;if(!active||document.hidden)return
-    const animated=!!document.querySelector('.uc-hero')&&!still.matches
-    if(time-last<(mobile.matches?75:32)){if(animated||dirty)schedule();return}
-    if(dirty||animated&&heroVisible){
-      last=time;dirty=false;paintScene()
-      const visible=[...surfaces].filter(([el,s])=>s.visible&&el.getClientRects().length).sort((a,b)=>rank(a[0])-rank(b[0]))
-      const chosen=new Set(visible.slice(0,mobile.matches?7:15).map(([el])=>el))
-      surfaces.forEach((s,el)=>{
-        if(chosen.has(el))drawSurface(el,s)
-        else{el.removeAttribute('data-webgl-glass');s.canvas.remove()}
-      })
-    }
-    if(animated&&heroVisible)schedule()
-  }
-  function schedule(){if(!raf&&active)raf=requestAnimationFrame(render)}
-  const io=new IntersectionObserver(entries=>{entries.forEach(e=>{const s=surfaces.get(e.target as HTMLElement);if(s)s.visible=e.isIntersecting});dirty=true;schedule()})
-  const ro=new ResizeObserver(()=>{dirty=true;schedule()})
-  function scan(){
-    surfaces.forEach((s,el)=>{if(!el.isConnected){io.unobserve(el);ro.unobserve(el);s.canvas.remove();surfaces.delete(el)}})
-    document.querySelectorAll<HTMLElement>(selector).forEach(el=>{
-      if(surfaces.has(el))return
-      const c=makeCanvas('webgl-material-pane'),context=c.getContext('2d')
-      if(!context)return
-      surfaces.set(el,{canvas:c,ctx:context,visible:false});io.observe(el);ro.observe(el)
+  function priority(el:HTMLElement){return el.matches('.uc-nav,.topbar,.mobile-tabbar,.sidebar,.modal-surface,.chat-panel,.about-dialog')?0:1}
+  function refresh(){
+    queued=false
+    const visible=[...records].filter(([el,r])=>r.visible&&el.getClientRects().length).sort((a,b)=>priority(a[0])-priority(b[0]))
+    const target=new Set(visible.slice(0,small.matches?7:14).map(([el])=>el))
+    records.forEach((r,el)=>{
+      if(target.has(el)){try{apply(el,r)}catch(error){clear(el,r);console.warn('Glass surface fallback:',error)}}
+      else if(r.key)clear(el,r)
     })
-    dirty=true;schedule()
   }
-  const obs=new MutationObserver(entries=>{if(entries.some(e=>[...e.addedNodes,...e.removedNodes].some(n=>!(n instanceof HTMLCanvasElement&&n.classList.contains('webgl-material-pane')))))scan()})
-  obs.observe(document.getElementById('root')!,{subtree:true,childList:true})
-  const invalidate=()=>{dirty=true;schedule()}
-  addEventListener('scroll',invalidate,{passive:true});addEventListener('resize',resize,{passive:true})
-  addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!still.matches){pointer=[e.clientX,e.clientY];invalidate()}},{passive:true})
-  document.addEventListener('visibilitychange',invalidate);still.addEventListener('change',invalidate);mobile.addEventListener('change',invalidate)
-  glCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();active=false;cancelAnimationFrame(raf);surfaces.forEach((s,el)=>{s.canvas.remove();el.removeAttribute('data-webgl-glass')});backdrop.remove();document.documentElement.dataset.glassRenderer='fallback'})
-  resize();scan()
+  const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(refresh)}}
+  const io=new IntersectionObserver(entries=>{entries.forEach(e=>{const r=records.get(e.target as HTMLElement);if(r)r.visible=e.isIntersecting});schedule()})
+  const ro=new ResizeObserver(schedule)
+  function scan(){
+    records.forEach((r,el)=>{if(!el.isConnected){clear(el,r);io.unobserve(el);ro.unobserve(el);records.delete(el)}})
+    root.querySelectorAll<HTMLElement>(selector).forEach(el=>{
+      if(records.has(el))return
+      records.set(el,{visible:false});io.observe(el);ro.observe(el)
+    })
+    schedule()
+  }
+  new MutationObserver(scan).observe(root,{childList:true,subtree:true})
+  small.addEventListener('change',schedule);scan()
 }

@@ -145,7 +145,7 @@ export default function HomePage({ onPost, canPost, employee }: { onPost: () => 
     const update = () => {
       raf = 0
       const bounds = hero.current?.getBoundingClientRect()
-      if (bounds) setLightNav(bounds.bottom <= window.innerHeight * .25)
+      if (bounds) setLightNav(bounds.bottom < bounds.height * .28)
     }
     const schedule = () => { if (!raf) raf = requestAnimationFrame(update) }
     update()
