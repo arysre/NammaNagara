@@ -1,0 +1,84 @@
+/* NammaNagara — clear sage glass, not frosted white plastic. */
+:root {
+  --liquid-tint: rgba(250,255,246,.58);
+  --liquid-rim: rgba(255,255,255,.88);
+  --liquid-shadow: 0 5px 18px #25452c0c, 0 1px 2px #23492d12, inset 0 1px 1px #fff, inset 0 -1px 2px #c4dac17a;
+  --liquid-soft: blur(2px) saturate(112%);
+  --liquid-ink:#193629;
+}
+body {
+  background: radial-gradient(ellipse at 6% 12%,#cadfca 0%,transparent 46%),
+              radial-gradient(ellipse at 92% 34%,#c7dcd1 0%,transparent 48%),
+              radial-gradient(ellipse at 57% 88%,#e1e9c9 0%,transparent 40%),#edf2e9;
+  background-attachment:fixed;
+}
+.uc-home.uc-home {
+  background: radial-gradient(ellipse 65% 700px at 4% 820px,#c7dcc6aa,transparent),
+              radial-gradient(ellipse 62% 900px at 100% 1700px,#c8ded1bb,transparent),
+              radial-gradient(ellipse 60% 800px at 0% 2850px,#d2e1c5aa,transparent),#eff3ea;
+}
+.uc-home :is(.uc-report,.uc-category,.uc-steps article,.uc-stat-grid>div,.uc-faq details) {
+  background:var(--liquid-tint);
+  border:1px solid var(--liquid-rim);
+  box-shadow:var(--liquid-shadow);
+  backdrop-filter:var(--liquid-soft);
+  -webkit-backdrop-filter:var(--liquid-soft);
+}
+.uc-home .uc-stat-grid>div{border-radius:15px;padding:14px;min-width:0}
+.uc-home .uc-faq details{border-radius:13px;padding:16px 18px;margin:0 0 9px}
+.uc-home .uc-category:hover{background:rgba(255,255,255,.77)}
+.uc-home .uc-nav {background:#183e2b60;border-color:#e9ffdf63;box-shadow:0 5px 24px #0c251d35,inset 0 1px 1px #ffffff7a,inset 0 -1px 2px #ffffff30;backdrop-filter:blur(2px) saturate(120%);-webkit-backdrop-filter:blur(2px) saturate(120%)}
+.uc-home .uc-nav.uc-nav-light {background:rgba(248,252,244,.74);border-color:#fff;box-shadow:var(--liquid-shadow)}
+.uc-home :is(.uc-button,.uc-pill,.uc-kicker,.uc-tabs,.uc-destinations a){box-shadow:inset 0 1px 1px #ffffff9c,inset 0 -1px 2px #aac2a543,0 3px 10px #142e1e0e;border:1px solid #ffffff90;backdrop-filter:var(--liquid-soft);-webkit-backdrop-filter:var(--liquid-soft)}
+.uc-home .uc-button.light{background:#eaf7e1cc}
+.uc-home .uc-button.ghost{background:#e7f4df28}
+.uc-home .uc-pill{background:#e7f5df22}
+.uc-home .uc-button.outline,.uc-home .uc-kicker,.uc-home .uc-tabs,.uc-home .uc-destinations a{background:#f4f9ee80}
+.uc-home .uc-button.dark,.uc-home .uc-nav-light .uc-nav-cta{background:#214c36de;color:white;border-color:#a3bda08c}
+.uc-home .uc-demo-badge{background:linear-gradient(138deg,#496a4e,#173b2e);border:1px solid #e8f8decc;box-shadow:inset 0 2px 2px #ffffff70,inset 0 -2px 3px #ffffff30,0 10px 20px #17372b24}
+.dashboard-shell :is(.sidebar,.topbar,.post-card,.metric-card,.chart-card,.gov-card,.filters-panel,.context-panel,.gov-toolbar,.gov-access-card,.profile-header,.profile-tabs,.empty-state,.suggestion-card,.feed-toolbar,.map-legend,.data-disclaimer,.map-empty,.mobile-tabbar),
+.app-shell :is(.modal-surface,.about-dialog,.chat-panel) {
+  background:var(--liquid-tint);
+  border:1px solid var(--liquid-rim);
+  box-shadow:var(--liquid-shadow);
+  backdrop-filter:var(--liquid-soft);
+  -webkit-backdrop-filter:var(--liquid-soft);
+}
+.dashboard-shell :is(.sidebar,.topbar,.mobile-tabbar,.filters-drawer-open){background:rgba(245,252,242,.77)}
+.dashboard-shell .sidebar{border-radius:0 18px 18px 0}
+.dashboard-shell .topbar{border-radius:0 0 16px 16px}
+.dashboard-shell :is(.profile-header,.profile-tabs,.gov-toolbar,.gov-access-card,.suggestion-card,.feed-toolbar,.map-legend,.empty-state,.data-disclaimer,.map-empty){border-radius:14px;padding:14px}
+.dashboard-shell .post-card:hover{background:rgba(253,255,250,.77);border-color:#fff}
+.dashboard-shell .dashboard-banner{background:linear-gradient(130deg,#214f37ef,#426f4ade);border:1px solid #e6f6d9ac;box-shadow:inset 0 1px 2px #ffffff77,inset 0 -1px 2px #d3ecca44,0 8px 20px #23452d20}
+.dashboard-shell :is(.search-field,.quiet-button,.icon-button,.nav-active,.profile-shortcut,.mobile-tab-active),.app-shell :is(.filter-field select,.form-field input,.form-field textarea,.form-field select,.comment-form input,.chat-form input,.upload-control) {
+  background:rgba(251,255,248,.60);
+  border:1px solid #fff;
+  border-radius:10px;
+  box-shadow:inset 0 1px 2px #ffffffe6,0 2px 6px #244a3110;
+}
+.dashboard-shell .nav-active,.dashboard-shell .mobile-tab-active{background:#d8ead3a6;color:#214e35}
+.app-shell :is(.primary-button,.chat-toggle){background:linear-gradient(155deg,#446f51,#214b36);border-color:#9bb798ba;box-shadow:inset 0 1px 1px #ffffff65,inset 0 -1px 2px #ffffff21,0 3px 9px #183d2826}
+.app-shell :is(.primary-button,.quiet-button,.icon-button):active{transform:scale(.98)}
+.dashboard-shell .map-wrapper{border:1px solid white;box-shadow:var(--liquid-shadow)}
+.dashboard-shell .leaflet-control-zoom a,.dashboard-shell .leaflet-popup-content-wrapper{background:rgba(250,255,246,.86);border-color:white;box-shadow:var(--liquid-shadow)}
+.dashboard-shell .leaflet-control-zoom a{backdrop-filter:blur(2px)}
+.app-shell .modal-scrim{backdrop-filter:none;-webkit-backdrop-filter:none;background:#16332555}
+.app-shell :is(.modal-surface,.about-dialog,.chat-panel){background:rgba(249,254,245,.91);border-radius:20px}
+.app-shell :is(.comment-form input,.chat-form input,.form-field input,.form-field textarea,.form-field select,.filter-field select){color:var(--liquid-ink)}
+/* The live displacement is assigned only to visible outer material surfaces.
+   Nested controls keep the same clear highlights without stacking filters. */
+[data-liquid-active]{backdrop-filter:var(--liquid-optics)!important;-webkit-backdrop-filter:var(--liquid-optics)!important}
+.liquid-filter-defs{position:absolute;width:0;height:0;pointer-events:none;overflow:hidden}
+@media(max-width:767px){
+  .dashboard-shell .mobile-tabbar{margin:0 7px 5px;border-radius:18px;height:59px;padding:3px 2px max(3px,env(safe-area-inset-bottom))}
+  .dashboard-shell .mobile-tab-active{margin:2px 1px}
+  .dashboard-shell .main-column{padding-bottom:75px}
+  .dashboard-shell .sidebar{background:#edf7e8e8}
+  .dashboard-shell .filters-drawer-open{background:#edf7e8ed}
+  .uc-home .uc-links.open{background:#1b3d30e8}
+  .uc-home .uc-nav-light .uc-links.open{background:#f3f9efec}
+  .uc-home .uc-stat-grid>div{padding:10px}
+  .app-shell .modal-surface{border-radius:20px 20px 0 0}
+}
+@media(prefers-reduced-motion:reduce){.app-shell :is(a,button){transition:none!important}}
+@supports not (backdrop-filter:blur(1px)){.uc-home :is(.uc-report,.uc-category,.uc-steps article,.uc-stat-grid>div,.uc-faq details),.dashboard-shell :is(.sidebar,.topbar,.post-card,.metric-card,.chart-card,.gov-card,.filters-panel,.context-panel,.gov-toolbar,.gov-access-card,.profile-header,.mobile-tabbar){background:#f5faef}}
