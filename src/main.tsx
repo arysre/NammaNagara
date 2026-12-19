@@ -7,7 +7,8 @@ import './index.css'
 import './experience.css'
 import './glass/civic-glass.css'
 import './glass/liquid-glass.css'
-import { installLiquidOptics } from './glass/liquid-optics'
+import './glass/webgl-material.css'
+import { installWebGLMaterial } from './glass/webgl-material'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing root element')
@@ -22,4 +23,4 @@ ReactDOM.createRoot(root).render(
   </React.StrictMode>,
 )
 
-installLiquidOptics()
+installWebGLMaterial()
