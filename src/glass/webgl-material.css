@@ -58,3 +58,19 @@ body{
 }
 .app-shell .chat-toggle{background-color:#214c36eb;color:#f8fff5;border-color:#dcefd5a3}
 .app-shell .chat-toggle:hover{background-color:#285941}
+
+/* Keep the existing box dimensions without painting a perimeter stroke. */
+#root .app-shell :is([data-optical-glass],.uc-nav,.uc-button,.uc-pill,.uc-category,.uc-report,.uc-tabs,.uc-steps article,.uc-stat-grid>div,.uc-faq details,.uc-kicker,.uc-destinations a,.post-card,.sidebar,.topbar,.chart-card,.metric-card,.filters-panel,.context-panel,.search-field,.quiet-button,.nav-active,.dashboard-banner,.primary-button,.chat-toggle,.filter-field select,.form-field input,.form-field textarea,.form-field select,.mobile-tabbar,.modal-surface,.chat-panel){
+ border-color:transparent!important;
+ box-shadow:0 4px 16px #102f2012,0 1px 3px #102f200d!important;
+}
+#root .uc-home .uc-nav{
+ background-color:rgba(12,40,29,.63);
+ box-shadow:0 5px 18px #071e1626!important;
+}
+#root .uc-home .uc-nav.uc-nav-light{background-color:rgba(242,250,237,.66)}
+#root .uc-home .uc-hero .uc-button.ghost{background-color:#153c2b52}
+#root .uc-home .uc-pill{background-color:#cde8cb1c}
+#root .uc-home .uc-hero .uc-button.light{background-color:#e4f3daca}
+#root .uc-home .uc-nav .uc-nav-cta{box-shadow:0 2px 7px #102f201c!important}
+#root .uc-home .uc-demo-badge{border-color:transparent;box-shadow:0 6px 18px #17372b24}

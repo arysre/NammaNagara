@@ -25,17 +25,17 @@ void main(){
   float d=box(p,uSize*.5,uRadius),e=max(-d,0.);
   vec2 n=normalize(vec2(box(p+vec2(.5,0.),uSize*.5,uRadius)-box(p-vec2(.5,0.),uSize*.5,uRadius),box(p+vec2(0.,.5),uSize*.5,uRadius)-box(p-vec2(0.,.5),uSize*.5,uRadius))+vec2(.00001));
   float t=clamp(1.-e/uDepth,0.,1.);
-  float bend=pow(t,3.53);
+  float bend=(t*t*(3.-2.*t));
   if(uMode<.5){
     // R/G are the signed displacement. B is a mask for the crisp optical rim.
-    outColor=vec4(vec2(.5)-n*bend*.498,smoothstep(.18,.75,t),1.);
+    outColor=vec4(vec2(.5)-n*bend*.498,smoothstep(.45,.86,t),1.);
     return;
   }
   float top=dot(n,normalize(vec2(-.38,-.92)));
-  float rim=exp(-pow((e-.85)/.8,2.))*(.28+.54*max(top,0.));
-  float lip=exp(-pow((e-2.8)/1.15,2.))*(.04+.19*max(-top,0.));
-  float shade=exp(-pow((e-5.6)/2.25,2.))*(.075+.06*max(-top,0.));
-  float glint=exp(-pow((e-1.7)/1.25,2.))*.12*max(top,0.);
+  float rim=exp(-pow(abs(e-.85)/.8,2.))*(.28+.54*max(top,0.));
+  float lip=exp(-pow(abs(e-2.8)/1.15,2.))*(.04+.19*max(-top,0.));
+  float shade=exp(-pow(abs(e-5.6)/2.25,2.))*(.075+.06*max(-top,0.));
+  float glint=exp(-pow(abs(e-1.7)/1.25,2.))*.12*max(top,0.);
   float a=clamp(rim+lip+shade+glint,0.,.9)*(1.-smoothstep(-.2,.7,d));
   vec3 c=mix(vec3(.12,.31,.21),vec3(1.,1.,.97),clamp((rim+lip+glint)/max(.001,rim+lip+shade+glint),0.,1.));
   outColor=vec4(c,a*uGloss);
@@ -99,9 +99,9 @@ function cpuMaps(g:Geometry):Maps{
     const vx=Math.max(0,qx),vy=Math.max(0,qy),len=Math.hypot(vx,vy)
     const d=len+Math.min(Math.max(qx,qy),0)-g.r,e=Math.max(-d,0)
     const nx=(len?vx/len:qx>qy?1:0)*Math.sign(x),ny=(len?vy/len:qy>=qx?1:0)*Math.sign(y)
-    const t=clamp(1-e/g.depth),bend=Math.pow(t,3.53),k=(j*c.width+i)*4
+    const t=clamp(1-e/g.depth),bend=t*t*(3-2*t),k=(j*c.width+i)*4
     image.data[k]=Math.round(127.5-127*nx*bend);image.data[k+1]=Math.round(127.5-127*ny*bend)
-    image.data[k+2]=Math.round(255*smooth(.18,.75,t));image.data[k+3]=255
+    image.data[k+2]=Math.round(255*smooth(.45,.86,t));image.data[k+3]=255
     const top=nx*(-.382)+ny*(-.924)
     const hi=gauss((e-.85)/.8)*(.28+.54*Math.max(top,0))+gauss((e-2.8)/1.15)*(.04+.19*Math.max(-top,0))+gauss((e-1.7)/1.25)*.12*Math.max(top,0)
     const shade=gauss((e-5.6)/2.25)*(.075+.06*Math.max(-top,0)),a=hi+shade,m=clamp(hi/Math.max(.001,a))
@@ -149,10 +149,11 @@ export function installWebGLMaterial(){
   function apply(el:HTMLElement,r:SurfaceRecord){
     const w=el.offsetWidth,h=el.offsetHeight;if(w<4||h<4)return
     const radius=Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius)||0,w/2,h/2)
-    const short=Math.min(w,h),depth=Math.min(25,Math.max(8,short*.24))
+    const short=Math.min(w,h),depth=Math.min(34,Math.max(10,short*.36))
     const nav=el.matches('.uc-nav,.topbar,.mobile-tabbar,.sidebar,.modal-surface,.chat-panel,.about-dialog')
-    const shift=Math.min(small.matches?22:34,Math.max(7,short*.43))
-    const gloss=el.matches(".uc-nav,.uc-hero .uc-button,.uc-pill,.chat-toggle")?1:nav?.74:.55
+    // Keep maximum slope below 1 so the image never folds back into a duplicate.
+    const shift=depth*(small.matches?.44:.50)
+    const gloss=el.matches(".uc-nav,.uc-hero .uc-button,.uc-pill,.chat-toggle")?.19:nav?.10:.055
     const geometry={w,h,r:radius,depth,gloss}
     const mapKey=[w,h,radius,depth,gloss].join(':')
     const key=mapKey+':'+nav+':'+shift
@@ -172,7 +173,7 @@ export function installWebGLMaterial(){
         // Keep the optical bevel sharp while gently softening underlying text
         // in the centre, preventing duplicate navigation labels on scroll.
         const edgeMask=make('feColorMatrix',{in:'glass-field',type:'matrix',values:'0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0',result:'bevel-mask'})
-        const soft=make('feGaussianBlur',{in:'bent',stdDeviation:3.5,result:'soft-centre'})
+        const soft=make('feGaussianBlur',{in:'bent',stdDeviation:6.5,result:'soft-centre'})
         const edge=make('feComposite',{in:'bent',in2:'bevel-mask',operator:'in',result:'sharp-rim'})
         const centre=make('feComposite',{in:'soft-centre',in2:'bevel-mask',operator:'out',result:'centre'})
         const combine=make('feComposite',{in:'sharp-rim',in2:'centre',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0})
