@@ -9,6 +9,7 @@ import {
   updateModeration,
 } from '../lib/civicApi'
 import { statusLabel } from '../components/PostCard'
+import { useApp } from '../context/AppContext'
 import { formatRelative } from '../components/PostCard'
 
 interface AdminQueue {
@@ -21,6 +22,7 @@ interface AdminQueue {
 const nextStatuses: ComplaintStatus[] = ['open', 'acknowledged', 'in_progress', 'resolved']
 
 export default function AdminPage() {
+  const { refreshPosts } = useApp()
   const [queue, setQueue] = useState<AdminQueue>({ complaints: [], reports: [], reportedComplaints: [], publishedComplaints: [] })
   const [loading, setLoading] = useState(true)
   const [workingId, setWorkingId] = useState('')
@@ -55,6 +57,7 @@ export default function AdminPage() {
         actionError = caughtError instanceof Error ? caughtError.message : 'The admin action failed.'
       }
       await loadQueue()
+      await refreshPosts()
       if (actionError) {
         setError(actionError)
       } else {
@@ -125,6 +128,12 @@ export default function AdminPage() {
                   <div className="gov-card-footer">
                     <span>Resident report · not verified</span>
                     <div className="gov-actions">
+                      <button className="quiet-button" disabled={workingId === report.id} onClick={() => {
+                        if (window.confirm('Remove this complaint from the public site?')) void runAction(report.id, async () => {
+                          await updateModeration(report.complaint_id, 'rejected')
+                          await markReportReviewed(report.id)
+                        }, 'Complaint removed.')
+                      }}>Remove complaint</button>
                       <button className="primary-button" disabled={workingId === report.id} onClick={() => void runAction(report.id, () => markReportReviewed(report.id), 'Flag marked reviewed.')}>Mark reviewed</button>
                     </div>
                   </div>

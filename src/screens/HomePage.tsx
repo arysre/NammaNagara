@@ -96,7 +96,12 @@ export default function HomePage({ onPost }: { onPost: () => void }) {
 
   return (
     <div className="landing">
-      <a className="landing-skip" href="#home-content">Skip to content</a>
+      <a className="landing-skip" href="#home-content" onClick={(event) => {
+        event.preventDefault()
+        const main = document.getElementById('home-content')
+        main?.setAttribute('tabindex', '-1')
+        main?.focus()
+      }}>Skip to content</a>
       <header className="landing-nav">
         <Link to="/" className="landing-brand" aria-label="NammaNagara home">
           <span className="landing-mark">N<span>.</span></span>

@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 import { Flag, X } from 'lucide-react'
-import { reportComplaint } from '../lib/civicApi'
+import { errorMessage, reportComplaint } from '../lib/civicApi'
 
 export default function ReportModal({ complaintId, onClose }: { complaintId: string; onClose: () => void }) {
   const [reason, setReason] = useState<'spam' | 'inaccurate' | 'abusive' | 'other'>('inaccurate')
@@ -18,7 +18,7 @@ export default function ReportModal({ complaintId, onClose }: { complaintId: str
       await reportComplaint(complaintId, reason, details)
       setSubmitted(true)
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Could not submit this report.')
+      setError(errorMessage(submitError, 'Could not submit this report.'))
     } finally {
       setWorking(false)
     }

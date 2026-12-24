@@ -79,6 +79,12 @@ async function mapRows(rows: FeedRow[]): Promise<Report[]> {
   }))
 }
 
+export function errorMessage(error: unknown, fallback: string) {
+  return error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+    ? error.message
+    : fallback
+}
+
 export async function fetchCategories(): Promise<Category[]> {
   const { data, error } = await requireSupabase()
     .from('categories')
@@ -112,6 +118,7 @@ export async function fetchFeed(filters: FiltersState, page: number) {
   const client = requireSupabase()
   let query = client.from('complaint_feed')
     .select(feedColumns, { count: 'exact' })
+    .eq('moderation_status', 'approved')
     .order('created_at', { ascending: false })
     .range(page * pageSize, (page + 1) * pageSize - 1)
 
@@ -250,6 +257,7 @@ export async function reportComplaint(
     reason,
     details: details.trim() || null,
   })
+  if (error?.code === '23505') throw new Error('You have already reported this complaint.')
   if (error) throw error
 }
 

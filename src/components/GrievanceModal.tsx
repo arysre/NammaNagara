@@ -4,7 +4,7 @@ import { FileImage, LoaderCircle, MapPin, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { findSimilarComplaints, submitComplaint } from '../lib/civicApi'
+import { errorMessage, findSimilarComplaints, submitComplaint } from '../lib/civicApi'
 import { compressAndStripImage } from '../lib/image'
 import MapPinPicker from './MapPinPicker'
 import { statusLabel } from './PostCard'
@@ -100,7 +100,7 @@ export default function GrievanceModal({ onClose }: CloseProps) {
       setResult('pending')
       await refreshPosts()
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Could not submit this complaint.')
+      setError(errorMessage(submitError, 'Could not submit this complaint.'))
     } finally {
       setChecking(false)
     }
@@ -179,7 +179,7 @@ export default function GrievanceModal({ onClose }: CloseProps) {
               </button>
             </div>
             {error && <div className="form-error" role="alert">{error}</div>}
-            <div className="moderation-note"><MapPin size={14} />This site is independent. Reports are not sent to government. Similarity and moderation checks send redacted text to AI services; redaction is best-effort, so do not include names, contact details, or account IDs.</div>
+            <div className="moderation-note"><MapPin size={14} />This site is independent. Reports are not sent to government. Similarity checks run on our Supabase backend. If AI review is used, redacted text is sent to an AI service; redaction is best-effort, so do not include names, contact details, or account IDs.</div>
             <div className="modal-actions">
               <button type="button" className="quiet-button" onClick={onClose} disabled={checking}>Cancel</button>
               <button type="submit" className="primary-button" disabled={checking || similarLoading || !title.trim() || !description.trim() || !categoryId || !coordinates || checkedKey !== currentKey}>

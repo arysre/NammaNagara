@@ -92,6 +92,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const userId = user?.id
+
   const refreshProfile = useCallback(async () => {
     if (!user) {
       setProfile(null)
@@ -104,14 +106,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
     setProfile(null)
-    if (!user) return
-    void fetchProfile(user.id).then((nextProfile) => {
+    if (!userId) return
+    void fetchProfile(userId).then((nextProfile) => {
       if (active) setProfile(nextProfile)
     }).catch((error: unknown) => {
       if (active) setAuthError(error instanceof Error ? error.message : 'Could not load your profile.')
     })
     return () => { active = false }
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
     if (!supabase) return

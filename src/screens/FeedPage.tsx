@@ -39,7 +39,7 @@ export default function FeedPage({
         <div className="empty-state">
           <div className="empty-icon"><SlidersHorizontal size={20} /></div>
           <h2>No complaints to show</h2>
-          <p>{user && profile?.adult_confirmed_at ? 'Your submitted complaints will also appear here.' : 'Try different filters, or sign in and submit the first report.'}</p>
+          <p>{user && profile?.adult_confirmed_at ? 'Your reports appear under My reports while they await review.' : 'Try different filters, or sign in and submit the first report.'}</p>
         </div>
       )}
       {hasMore && <div className="pagination-actions"><button className="quiet-button" onClick={() => void loadMore()} disabled={loading}>{loading ? 'Loading…' : 'Load more'}</button></div>}

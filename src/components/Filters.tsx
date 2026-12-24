@@ -58,7 +58,6 @@ export function FilterFields() {
           { value: 'acknowledged', label: 'Acknowledged' },
           { value: 'in_progress', label: 'In progress' },
           { value: 'resolved', label: 'Resolved' },
-          { value: 'rejected', label: 'Rejected' },
         ]}
       />
       <button className="text-button clear-filters" onClick={() => setFilters({ ward: 'all', category: 'all', status: 'all', query: '' })}>

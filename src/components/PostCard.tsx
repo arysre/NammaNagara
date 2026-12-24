@@ -85,7 +85,7 @@ export default function PostCard({ post, onOpen }: { post: Report; onOpen: OpenR
             <strong>Resident report</strong>
             <span>{post.wardName || 'Ward not assigned'}</span>
           </div>
-          <span className={`status-chip status-${post.status.replaceAll('_', '-')}`}>{statusLabel(post.status)}</span>
+          <span className={`status-chip status-${post.status.replaceAll('_', '-')}`}>{post.moderationStatus === 'pending' ? 'Awaiting review' : post.moderationStatus === 'held' ? 'Held for review' : statusLabel(post.status)}</span>
         </div>
         <div className="post-meta">
           <span className="mono-meta">{formatRelative(post.createdAt)}</span>
@@ -99,10 +99,10 @@ export default function PostCard({ post, onOpen }: { post: Report; onOpen: OpenR
             <img src={post.photoUrl} alt="Photo attached to this complaint" loading="lazy" />
           </div>
         )}
-        <div className="post-actions" onClick={stop}>
+        {post.moderationStatus === 'approved' && <div className="post-actions" onClick={stop}>
           <button className="action-button" onClick={share} aria-label="Share complaint"><Share2 size={15} /><span>{notice || 'Share'}</span></button>
           <button className="action-button" onClick={report} aria-label="Report complaint"><Flag size={15} /><span>Report</span></button>
-        </div>
+        </div>}
       </article>
       {reportOpen && <ReportModal complaintId={post.id} onClose={() => setReportOpen(false)} />}
     </>

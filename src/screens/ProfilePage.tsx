@@ -27,7 +27,7 @@ export default function ProfilePage({ onOpenPost }: { onOpenPost: OpenReport }) 
       if (active) setLoading(false)
     })
     return () => { active = false }
-  }, [user])
+  }, [user?.id])
 
   if (!authReady) return <section className="screen-column"><div className="screen-loading" role="status">Loading account…</div></section>
 
