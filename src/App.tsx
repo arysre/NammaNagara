@@ -16,6 +16,7 @@ const MapPage = lazy(() => import('./screens/MapPage'))
 const ProfilePage = lazy(() => import('./screens/ProfilePage'))
 const AuthPage = lazy(() => import('./screens/AuthPage'))
 const AdminPage = lazy(() => import('./screens/AdminPage'))
+const HomePage = lazy(() => import('./screens/HomePage'))
 
 export default function App() {
   const location = useLocation()
@@ -28,6 +29,7 @@ export default function App() {
   const [activePost, setActivePost] = useState<Report | null>(null)
   const [detailError, setDetailError] = useState('')
   const usesFilters = location.pathname === '/feed'
+  const isLanding = location.pathname === '/'
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -77,6 +79,20 @@ export default function App() {
     openPost(post)
   }
 
+  if (isLanding) {
+    return (
+      <>
+        <Suspense fallback={<div className="screen-loading" role="status">Loading NammaNagara…</div>}>
+          <HomePage onPost={beginPost} />
+        </Suspense>
+        <Chatbot />
+        <AboutDialog />
+        {showGrievance && <GrievanceModal onClose={() => setShowGrievance(false)} />}
+        {activePost && <DetailModal post={activePost} onClose={closePost} />}
+      </>
+    )
+  }
+
   return (
     <div className="app-shell dashboard-shell">
       <Sidebar onPost={beginPost} mobileOpen={mobileOpen} closeMobile={() => setMobileOpen(false)} />
@@ -89,7 +105,7 @@ export default function App() {
             {detailError && <div className="form-error" role="alert">{detailError}</div>}
             <Suspense fallback={<div className="screen-loading" role="status">Loading this screen…</div>}>
               <Routes>
-                <Route path="/" element={<Navigate to={{ pathname: '/feed', search: location.search }} replace />} />
+                <Route path="/" element={<HomePage onPost={beginPost} />} />
                 <Route path="/feed" element={<FeedPage onOpenPost={openCurrentPost} onPost={beginPost} onFilters={() => setShowFilters(true)} />} />
                 <Route path="/map" element={<MapPage onOpenPost={openCurrentPost} />} />
                 <Route path="/profile" element={<ProfilePage onOpenPost={openCurrentPost} />} />

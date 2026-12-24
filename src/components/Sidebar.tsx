@@ -23,7 +23,7 @@ export default function Sidebar({
       {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={closeMobile} />}
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
-          <NavLink to="/feed" className="brand-mark" aria-label="NammaNagara feed">N</NavLink>
+          <NavLink to="/" className="brand-mark" aria-label="NammaNagara home">N</NavLink>
           <div><strong>NammaNagara</strong><span>Bengaluru civic reports</span></div>
           <button className="icon-button sidebar-close" aria-label="Close menu" onClick={closeMobile}><X size={17} /></button>
         </div>
