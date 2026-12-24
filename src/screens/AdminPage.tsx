@@ -100,15 +100,19 @@ export default function AdminPage() {
                       <button className="quiet-button" disabled={workingId === complaint.id} onClick={() => void runAction(
                         complaint.id,
                         async () => {
-                          const status = await reviewComplaintWithAI(complaint.id)
+                          const status = await reviewComplaintWithAI(complaint.id, complaint.updatedAt)
                           return status === 'approved'
                             ? 'AI review approved and published the complaint.'
                             : 'AI review kept the complaint in the admin queue.'
                         },
                         'AI review complete.',
                       )}>AI review</button>
-                      <button className="quiet-button" disabled={workingId === complaint.id} onClick={() => void runAction(complaint.id, () => updateModeration(complaint.id, 'rejected'), 'Complaint rejected.')}>Reject</button>
-                      <button className="primary-button" disabled={workingId === complaint.id} onClick={() => void runAction(complaint.id, () => updateModeration(complaint.id, 'approved'), 'Complaint approved and published.')}>Approve</button>
+                      <button className="quiet-button" disabled={workingId === complaint.id} onClick={() => {
+                        if (window.confirm('Reject this complaint? It will be removed from the review queue and will not be published.')) {
+                          void runAction(complaint.id, () => updateModeration(complaint.id, 'rejected', complaint.updatedAt), 'Complaint rejected.')
+                        }
+                      }}>Reject</button>
+                      <button className="primary-button" disabled={workingId === complaint.id} onClick={() => void runAction(complaint.id, () => updateModeration(complaint.id, 'approved', complaint.updatedAt), 'Complaint approved and published.')}>Approve</button>
                     </div>
                   </div>
                 </article>
@@ -130,7 +134,8 @@ export default function AdminPage() {
                     <div className="gov-actions">
                       <button className="quiet-button" disabled={workingId === report.id} onClick={() => {
                         if (window.confirm('Remove this complaint from the public site?')) void runAction(report.id, async () => {
-                          await updateModeration(report.complaint_id, 'rejected')
+                          const reported = queue.reportedComplaints.find((complaint) => complaint.id === report.complaint_id)
+                          await updateModeration(report.complaint_id, 'rejected', reported?.updatedAt)
                           await markReportReviewed(report.id)
                         }, 'Complaint removed.')
                       }}>Remove complaint</button>

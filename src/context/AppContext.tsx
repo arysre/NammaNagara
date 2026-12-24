@@ -11,7 +11,7 @@ import {
   fetchStatusHistory,
   fetchWards,
 } from '../lib/civicApi'
-import { supabase, supabaseSetupMessage } from '../lib/supabase'
+import { authCallbackHadCode, supabase, supabaseSetupMessage } from '../lib/supabase'
 
 interface AppContextValue {
   user: User | null
@@ -83,6 +83,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return
       if (error) setAuthError(error.message)
+      else if (authCallbackHadCode && !data.session?.user) {
+        setAuthError('The sign-in link could not be completed. It may have expired or been opened in a different browser. Request a new link and open it in the same browser you used to request it.')
+      }
       setUser(data.session?.user || null)
       setAuthReady(true)
     })

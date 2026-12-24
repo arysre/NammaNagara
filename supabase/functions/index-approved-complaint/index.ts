@@ -36,15 +36,17 @@ Deno.serve(async (request) => {
     .single()
   if (complaintError) return jsonResponse({ error: 'Approved complaint not found.' }, 404)
 
-  try {
-    const embedding = await embedText(`${complaint.category_id}\n${complaint.title}\n${complaint.description}`)
-    const { error } = await privileged.from('complaints')
-      .update({ embedding: toPgVector(embedding) })
-      .eq('id', complaint.id)
-      .eq('moderation_status', 'approved')
-    if (error) return jsonResponse({ error: 'Could not save the complaint embedding.' }, 500)
-    return jsonResponse({ indexed: true })
-  } catch {
-    return jsonResponse({ error: 'The built-in embedding model is unavailable.' }, 503)
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const embedding = await embedText(`${complaint.category_id}\n${complaint.title}\n${complaint.description}`)
+      const { error } = await privileged.from('complaints')
+        .update({ embedding: toPgVector(embedding) })
+        .eq('id', complaint.id)
+        .eq('moderation_status', 'approved')
+      if (!error) return jsonResponse({ indexed: true })
+    } catch {
+      // Try once more before reporting the failure.
+    }
   }
+  return jsonResponse({ error: 'Could not save the complaint embedding.' }, 503)
 })

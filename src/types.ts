@@ -46,6 +46,7 @@ export interface Report {
   moderationStatus: ModerationStatus
   coordinates: Coordinates
   createdAt: string
+  updatedAt: string
   photoPath: string | null
   photoUrl: string | null
   timeline: StatusUpdate[]

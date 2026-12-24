@@ -26,6 +26,7 @@ Deno.serve(async (request) => {
       query_embedding: toPgVector(embedding),
       query_category: body.categoryId,
       match_count: 5,
+      query_threshold: 0.85,
     })
     if (error) return jsonResponse({ error: 'Could not search complaint records.' }, 503)
     return jsonResponse({ matches: data || [] })

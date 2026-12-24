@@ -14,9 +14,17 @@ export default function AuthPage() {
   const [adultConfirmed, setAdultConfirmed] = useState(false)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
+  const [code, setCode] = useState('')
   const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null)
   const next = searchParams.get('next')
   const returnTo = next?.startsWith('/') && !next.startsWith('//') ? next : '/feed'
+  const callbackErrorCode = searchParams.get('error_code')
+  const callbackErrorDescription = searchParams.get('error_description') || searchParams.get('error')
+  const callbackError = callbackErrorCode === 'otp_expired'
+    ? 'That sign-in link has expired or was already used. Request a new link below.'
+    : callbackErrorDescription
+      ? `Sign-in failed: ${callbackErrorDescription}`
+      : ''
 
   useEffect(() => {
     if (user && (profile?.adult_confirmed_at || returnTo === '/admin')) {
@@ -72,6 +80,23 @@ export default function AuthPage() {
     setWorking(false)
   }
 
+  const verifyEmailCode = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase) {
+      setError('Supabase is not configured for this deployment.')
+      return
+    }
+    setWorking(true)
+    setError('')
+    const { error: verifyError } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: code.trim(),
+      type: 'email',
+    })
+    if (verifyError) setError(verifyError.message)
+    setWorking(false)
+  }
+
   const confirmAge = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!adultConfirmed) return
@@ -112,7 +137,7 @@ export default function AuthPage() {
         <h1>{user ? 'One last step' : 'Sign in to NammaNagara'}</h1>
         <p>Signing in lets you submit reports and manage your own posts. Public report pages never show account email addresses.</p>
       </div>
-      {(authError || error) && <div className="form-error" role="alert">{error || authError}</div>}
+      {(authError || error || callbackError) && <div className="form-error" role="alert">{error || authError || callbackError}</div>}
       {!user ? (
         <div className="auth-card">
           {googleEnabled !== false && (
@@ -124,7 +149,15 @@ export default function AuthPage() {
             </>
           )}
           {emailSent ? (
-            <div className="success-note" role="status"><Mail size={15} />Check {email} for your sign-in link.</div>
+            <form className="grievance-form" onSubmit={(event) => void verifyEmailCode(event)}>
+              <div className="success-note" role="status"><Mail size={15} />Check {email} for your sign-in link or code.</div>
+              <label className="form-field">
+                <span>One-time code (if your email shows one)</span>
+                <input inputMode="numeric" autoComplete="one-time-code" maxLength={12} value={code} onChange={(event) => setCode(event.target.value)} />
+              </label>
+              <button className="primary-button" type="submit" disabled={working || !code.trim()}>Verify code</button>
+              <button className="quiet-button" type="button" onClick={() => { setEmailSent(false); setCode('') }} disabled={working}>Use a different email</button>
+            </form>
           ) : (
             <form className="grievance-form" onSubmit={(event) => void sendEmailLink(event)}>
               <label className="form-field">

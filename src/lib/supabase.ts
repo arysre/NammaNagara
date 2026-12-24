@@ -1,5 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 
+const initialSearch = typeof window === 'undefined' ? '' : window.location.search
+export const authCallbackHadCode = new URLSearchParams(initialSearch).has('code')
+
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim()
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 

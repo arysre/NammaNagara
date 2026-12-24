@@ -32,7 +32,9 @@ export default function DetailModal({ post, onClose }: CloseProps & { post: Repo
           <p className="moderation-state" role="status">
             {post.moderationStatus === 'held'
               ? 'This complaint is held for admin review and is not public.'
-              : 'This complaint is waiting for moderation and is not public.'}
+              : post.moderationStatus === 'rejected'
+                ? 'This complaint was rejected during moderation and is not public.'
+                : 'This complaint is waiting for moderation and is not public.'}
           </p>
         )}
         <p className="detail-body">{post.description}</p>

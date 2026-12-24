@@ -18,10 +18,12 @@ enabled = false
 
 [auth]
 enabled = true
-site_url = "http://localhost:5173"
+site_url = "https://arysre.github.io/NammaNagara/"
 additional_redirect_urls = [
   "http://localhost:5173",
-  "https://arysre.github.io/NammaNagara/"
+  "http://localhost:5173/NammaNagara/",
+  "https://arysre.github.io/NammaNagara/",
+  "https://arysre.github.io/NammaNagara/**"
 ]
 enable_signup = true
 

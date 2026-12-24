@@ -11,19 +11,16 @@ Deno.serve(async (request) => {
   const userId = authenticated.user.id
   const privileged = serviceClient()
 
-  let photosRemoved = true
   const bucket = privileged.storage.from('complaint-photos')
   for (let page = 0; page < 100; page += 1) {
     const { data: files, error: listError } = await bucket.list(userId, { limit: 100 })
     if (listError) {
-      photosRemoved = false
-      break
+      return jsonResponse({ error: 'Could not list your photos for deletion. Your account was not deleted — try again.' }, 500)
     }
     if (!files || !files.length) break
     const { error: removeError } = await bucket.remove(files.map((file) => `${userId}/${file.name}`))
     if (removeError) {
-      photosRemoved = false
-      break
+      return jsonResponse({ error: 'Could not remove your photos. Your account was not deleted — try again.' }, 500)
     }
     if (files.length < 100) break
   }
@@ -31,5 +28,5 @@ Deno.serve(async (request) => {
   const { error: deleteError } = await privileged.auth.admin.deleteUser(userId)
   if (deleteError) return jsonResponse({ error: 'Could not delete the account.' }, 500)
 
-  return jsonResponse({ deleted: true, photosRemoved })
+  return jsonResponse({ deleted: true })
 })

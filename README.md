@@ -6,12 +6,12 @@ The site uses React, TypeScript, Vite, React Router hash routes, and Supabase. G
 
 ## What works
 
-- Email magic-link and Google OAuth flows through Supabase Auth; posting requires an explicit 18+ attestation. Provider credentials and redirect URLs must be configured in Supabase before sign-in works.
+- Email magic-link (plus optional one-time code entry) and Google OAuth flows through Supabase Auth; posting requires an explicit 18+ attestation. Provider credentials and redirect URLs must be configured in Supabase before sign-in works. Expired or cross-browser sign-in links show an error instead of silently returning to the form.
 - Complaint creation with server-validated title, description, category, map location, optional photo, and a five-post-per-hour per-user limit.
 - Browser-side image resizing/re-encoding to JPEG before upload, which removes embedded EXIF metadata.
 - PostGIS ward assignment when official ward boundaries have been loaded. The migration deliberately includes no invented wards.
 - Moderated, paginated feed with category, ward, status, and text filters; map view; private owner view; complaint detail and status history.
-- One report per resident per published complaint, and a database-protected admin queue for moderation, report review, and status updates.
+- One report per resident per published complaint, and a database-protected admin queue for moderation, report review, and status updates. Approvals and rejections match the complaint version that was loaded, so edits made in the meantime force a reload.
 - Optional admin-triggered AI moderation, similar-complaint search, and a records-only status chatbot. New submissions remain private until an admin approves them; AI errors keep them held for admin review.
 - Private Supabase Storage bucket with owner/admin access to private submissions and signed URLs for published photos.
 - A privacy notice at `/privacy` and self-serve account deletion from **My reports**, which removes the account, its reports, status history, flags and uploaded photos.
@@ -54,6 +54,7 @@ The hosted project has these migrations applied:
 1. `supabase/migrations/20261224125359_initial_civic_schema.sql`
 2. `supabase/migrations/20261224125803_ai_similarity.sql`
 3. `supabase/migrations/20261224125939_enable_pgtap_test_extension.sql`
+4. `supabase/migrations/20261224163100_release_hardening.sql` — durable posting rate limit, upload checks (18+ attestation and a 25-photo grace quota), and the raised 0.85 similarity threshold. Apply this migration before release.
 
 For a separate project, link the Supabase CLI to it and apply the migrations in order:
 
@@ -72,9 +73,9 @@ In **Authentication → URL Configuration**, set:
 - Site URL: `https://arysre.github.io/NammaNagara/`
 - Additional redirect URLs: `http://localhost:5173`, `http://localhost:5173/NammaNagara/`, `https://arysre.github.io/NammaNagara/`, and `https://arysre.github.io/NammaNagara/**` (the wildcard entry is required because sign-in returns with a `next` query parameter)
 
-The Google button is hidden automatically when the Google provider is disabled in Supabase; enable Google with the OAuth client below or leave it off.
+The Google button is hidden automatically when the Google provider is disabled in Supabase; enable Google with the OAuth client below or leave it off. `supabase/config.toml` is set to the same live Site URL and redirect list, but the hosted project's values are dashboard-side and must be set there too.
 
-Email magic links use Supabase's configured email provider. For Google, create an OAuth web client in Google Cloud Console and set its authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`. Then enable Google under **Authentication → Sign In / Providers** in Supabase, enter the OAuth client ID and secret there, and save. OAuth secrets belong only in the provider dashboard, not in this repository.
+Email magic links use Supabase's configured email provider. To let residents enter a one-time code (useful when a mail app opens links in its own browser), add `{{ .Token }}` to the **Magic Link** email template under **Authentication → Emails**. Custom SMTP is required for public email sign-in; the built-in service only sends to project team addresses at two emails per hour. For Google, create an OAuth web client in Google Cloud Console and set its authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`. Then enable Google under **Authentication → Sign In / Providers** in Supabase, enter the OAuth client ID and secret there, and save. OAuth secrets belong only in the provider dashboard, not in this repository.
 
 ### Deploy Edge Functions and enable AI
 
@@ -95,7 +96,7 @@ npx supabase@latest functions deploy index-approved-complaint
 npx supabase@latest functions deploy delete-account
 ```
 
-The four Edge Functions are deployed to the hosted project with JWT verification enabled. Supabase provides the function runtime's `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Do not copy the service-role key into GitHub, the frontend, or a Vite variable. The Gemini key is optional and is not configured on the hosted project; without it, new submissions remain private and pending for admin review, and AI review returns them held. To enable admin-triggered AI review, create a Gemini API key in Google AI Studio and set it as a server-side function secret:
+All five Edge Functions should be deployed to the hosted project with JWT verification enabled (redeploy all five after any change to `_shared/`). Supabase provides the function runtime's `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Do not copy the service-role key into GitHub, the frontend, or a Vite variable. The Gemini key is optional and is not configured on the hosted project; without it, new submissions remain private and pending for admin review, and AI review returns them held. To enable admin-triggered AI review, create a Gemini API key in Google AI Studio and set it as a server-side function secret:
 
 ```sh
 npx supabase@latest secrets set GEMINI_API_KEY=<your-key> GEMINI_MODEL=gemini-3.5-flash-lite
@@ -135,6 +136,6 @@ Only the public URL and publishable key are embedded in the static build. Never 
 
 ## Verification and limitations
 
-`npm run typecheck`, `npm run build`, and Deno checks for all four Edge Functions can be run locally. The RLS pgTAP suite has 11 assertions and passed against the hosted project. The moderation endpoint also rejects unauthenticated requests. Authentication still needs its dashboard Site URL/redirect allowlist configured; Google sign-in additionally needs OAuth client credentials, and the first administrator must be promoted manually as shown above.
+`npm run typecheck`, `npm run build`, and Deno checks for all five Edge Functions can be run locally. The RLS pgTAP suite has 11 assertions and passed against the hosted project. The moderation endpoint also rejects unauthenticated requests. Authentication still needs its dashboard Site URL/redirect allowlist configured; Google sign-in additionally needs OAuth client credentials, and the first administrator must be promoted manually as shown above.
 
 Ward detection remains unavailable until official ward GeoJSON is loaded. Government department mappings are unverified, there is no government integration, and the site makes no claim that any complaint reached an agency. The site contains no fabricated complaints, statistics, testimonials, or government contacts.

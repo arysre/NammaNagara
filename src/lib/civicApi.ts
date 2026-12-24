@@ -14,7 +14,7 @@ import type {
 import { requireSupabase } from './supabase'
 
 const pageSize = 20
-const feedColumns = 'id,category_id,category_name,ward_id,ward_name,title,description,location_geojson,photo_path,status,moderation_status,created_at'
+const feedColumns = 'id,category_id,category_name,ward_id,ward_name,title,description,location_geojson,photo_path,status,moderation_status,created_at,updated_at'
 
 interface FeedRow {
   id: string
@@ -29,6 +29,7 @@ interface FeedRow {
   status: ComplaintStatus
   moderation_status: ModerationStatus
   created_at: string
+  updated_at: string
 }
 
 function coordinatesFromGeoJson(location: FeedRow['location_geojson']): Coordinates {
@@ -73,6 +74,7 @@ async function mapRows(rows: FeedRow[]): Promise<Report[]> {
     moderationStatus: row.moderation_status,
     coordinates: coordinatesFromGeoJson(row.location_geojson),
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
     photoPath: row.photo_path,
     photoUrl: row.photo_path ? urls.get(row.photo_path) || null : null,
     timeline: [],
@@ -83,6 +85,21 @@ export function errorMessage(error: unknown, fallback: string) {
   return error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
     ? error.message
     : fallback
+}
+
+export async function functionErrorMessage(error: unknown, fallback: string) {
+  if (error && typeof error === 'object' && 'context' in error) {
+    const context = (error as { context?: unknown }).context
+    if (context && typeof (context as Response).json === 'function') {
+      try {
+        const body = await (context as Response).json() as { error?: unknown }
+        if (typeof body.error === 'string' && body.error) return body.error
+      } catch {
+        // Fall back to the generic error message below.
+      }
+    }
+  }
+  return errorMessage(error, fallback)
 }
 
 export async function fetchCategories(): Promise<Category[]> {
@@ -174,11 +191,11 @@ export async function holdForReview(complaintId: string) {
   if (error) throw error
 }
 
-export async function reviewComplaintWithAI(complaintId: string) {
+export async function reviewComplaintWithAI(complaintId: string, expectedUpdatedAt?: string) {
   const { data, error } = await requireSupabase().functions.invoke<{
     moderation_status: ModerationStatus
-  }>('moderate-complaint', { body: { complaintId } })
-  if (error) throw error
+  }>('moderate-complaint', { body: { complaintId, expectedUpdatedAt } })
+  if (error) throw new Error(await functionErrorMessage(error, 'AI review could not be completed.'))
   if (!data) throw new Error('The moderation service returned no result.')
   return data.moderation_status
 }
@@ -298,20 +315,29 @@ export async function fetchAdminQueue() {
 export async function updateModeration(
   complaintId: string,
   moderationStatus: 'approved' | 'rejected',
+  expectedUpdatedAt?: string,
 ) {
   const status: ComplaintStatus = moderationStatus === 'rejected' ? 'rejected' : 'open'
   const client = requireSupabase()
-  const { error } = await client
+  let query = client
     .from('complaints')
     .update({ moderation_status: moderationStatus, status })
     .eq('id', complaintId)
+  if (expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt)
+  const { data, error } = await query.select('id')
   if (error) throw error
+  if (!data?.length) {
+    throw new Error('This complaint changed since you loaded it. Reload the queue and review it again.')
+  }
   if (moderationStatus === 'approved') {
-    const { error: indexingError } = await client.functions.invoke('index-approved-complaint', {
-      body: { complaintId },
-    })
-    if (indexingError) {
-      throw new Error(`Complaint was approved, but semantic indexing failed: ${indexingError.message}`)
+    let indexError: unknown = null
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const result = await client.functions.invoke('index-approved-complaint', { body: { complaintId } })
+      indexError = result.error
+      if (!indexError) break
+    }
+    if (indexError) {
+      throw new Error(`Complaint was approved, but semantic indexing failed: ${await functionErrorMessage(indexError, 'try re-checking it as admin.')}`)
     }
   }
 }
@@ -330,7 +356,7 @@ export async function updateComplaintStatus(
 
 export async function deleteAccount() {
   const { data, error } = await requireSupabase().functions.invoke<{ deleted?: boolean }>('delete-account')
-  if (error) throw error
+  if (error) throw new Error(await functionErrorMessage(error, 'Could not delete your account.'))
   if (!data?.deleted) throw new Error('The account deletion service did not confirm deletion.')
 }
 
