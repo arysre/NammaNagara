@@ -1,103 +1,209 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
-import type { Comment, FiltersState, Report, Suggestion, TimelineLabel, UpdateStatus } from '../types'
+import type { User } from '@supabase/supabase-js'
+import type { FiltersState, Profile, Report, Category, StatusUpdate, Ward } from '../types'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  confirmAdult as confirmAdultRequest,
+  fetchCategories,
+  fetchComplaint,
+  fetchFeed,
+  fetchProfile,
+  fetchStatusHistory,
+  fetchWards,
+} from '../lib/civicApi'
+import { supabase, supabaseSetupMessage } from '../lib/supabase'
 
-interface AppState {
+interface AppContextValue {
+  user: User | null
+  profile: Profile | null
+  authReady: boolean
+  isConfigured: boolean
+  setupMessage: string
+  authError: string
+  setAuthError: (message: string) => void
   posts: Report[]
-  amplified: string[]
-  affected: string[]
-}
-
-type AppAction =
-  | { type: 'toggle-amplify' | 'toggle-affected' | 'add-comment'; id: string }
-  | { type: 'update-status'; id: string; status: UpdateStatus; date: string }
-  | { type: 'add-post'; post: Report }
-
-interface AppContextValue extends AppState {
-  commentsByPost: Record<string, Comment[]>
-  suggestions: Suggestion[]
+  loading: boolean
+  feedError: string
+  total: number
+  page: number
+  hasMore: boolean
+  categories: Category[]
+  wards: Ward[]
   filters: FiltersState
   setFilters: Dispatch<SetStateAction<FiltersState>>
-  toggleAmplify: (id: string) => void
-  toggleAffected: (id: string) => void
-  updateStatus: (id: string, status: UpdateStatus) => void
-  addPost: (post: Report) => void
-  addComment: (id: string, text: string) => void
-  addSuggestion: (text: string) => void
+  loadMore: () => Promise<void>
+  refreshPosts: () => Promise<void>
+  fetchComplaintDetail: (id: string) => Promise<Report | null>
+  refreshProfile: () => Promise<void>
+  confirmAdult: () => Promise<void>
+  signOut: () => Promise<void>
 }
 
-import { createContext, useContext, useMemo, useReducer, useState } from 'react'
-import { initialPosts } from '../data/posts'
-
 const AppContext = createContext<AppContextValue | null>(null)
-const statusLabels: TimelineLabel[] = ['Posted', 'Acknowledged', 'In progress', 'Completed']
 
-function appReducer(state: AppState, action: AppAction): AppState {
-  if (action.type === 'toggle-amplify' || action.type === 'toggle-affected') {
-    const key = action.type === 'toggle-amplify' ? 'amplified' : 'affected'
-    const countKey = action.type === 'toggle-amplify' ? 'amplifies' : 'affected'
-    const active = state[key].includes(action.id)
-    return {
-      ...state,
-      [key]: active ? state[key].filter((id) => id !== action.id) : [...state[key], action.id],
-      posts: state.posts.map((post) => post.id === action.id
-        ? { ...post, [countKey]: post[countKey] + (active ? -1 : 1) }
-        : post),
-    }
-  }
-  if (action.type === 'update-status') {
-    const target = statusLabels.indexOf(action.status)
-    return {
-      ...state,
-      posts: state.posts.map((post) => {
-        if (post.id !== action.id) return post
-        const timeline = post.timeline.filter((item) => statusLabels.indexOf(item.label) < target)
-        return { ...post, status: action.status, timeline: [...timeline, { label: action.status, date: action.date }] }
-      }),
-    }
-  }
-  if (action.type === 'add-post') return { ...state, posts: [action.post, ...state.posts] }
-  if (action.type === 'add-comment') {
-    return {
-      ...state,
-      posts: state.posts.map((post) => post.id === action.id ? { ...post, comments: post.comments + 1 } : post),
-    }
-  }
-  return state
+const initialFilters: FiltersState = {
+  ward: 'all',
+  category: 'all',
+  status: 'all',
+  query: '',
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(appReducer, { posts: initialPosts, amplified: [], affected: [] })
-  const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>(() => Object.fromEntries(initialPosts.map((post) => [post.id, [
-    { name: 'A resident nearby', text: 'I have reported this too. The issue is still there this morning.', time: '2h ago' },
-    { name: 'Ward volunteer', text: 'Thanks for documenting the location. I have shared it with the local team.', time: '1h ago' },
-  ]])))
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
-  const [filters, setFilters] = useState<FiltersState>({
-    ward: 'all',
-    status: 'All conditions',
-    sort: 'Recent',
-    department: 'All departments',
-    query: '',
-  })
-  const toggleAmplify = (id: string) => dispatch({ type: 'toggle-amplify', id })
-  const toggleAffected = (id: string) => dispatch({ type: 'toggle-affected', id })
-  const updateStatus = (id: string, status: UpdateStatus) => dispatch({ type: 'update-status', id, status, date: new Date().toISOString() })
-  const addPost = (post: Report) => dispatch({ type: 'add-post', post })
-  const addSuggestion = (text: string) => setSuggestions((current) => [
-    { id: `suggestion-${Date.now()}`, text, date: new Date().toISOString() },
-    ...current,
-  ])
-  const addComment = (id: string, text: string) => {
-    setCommentsByPost((current) => ({
-      ...current,
-      [id]: [...(current[id] || []), { name: 'You', text, time: 'just now' }],
-    }))
-    dispatch({ type: 'add-comment', id })
-  }
+  const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [authError, setAuthError] = useState('')
+  const [posts, setPosts] = useState<Report[]>([])
+  const [loading, setLoading] = useState(false)
+  const [feedError, setFeedError] = useState('')
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(0)
+  const [categories, setCategories] = useState<Category[]>([])
+  const [wards, setWards] = useState<Ward[]>([])
+  const [filters, setFilters] = useState<FiltersState>(initialFilters)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const loadRequest = useRef(0)
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuthReady(true)
+      setFeedError(supabaseSetupMessage)
+      return
+    }
+
+    let active = true
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return
+      setUser(session?.user || null)
+      setAuthReady(true)
+      setAuthError('')
+    })
+
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return
+      if (error) setAuthError(error.message)
+      setUser(data.session?.user || null)
+      setAuthReady(true)
+    })
+
+    return () => {
+      active = false
+      authListener.subscription.unsubscribe()
+    }
+  }, [])
+
+  const refreshProfile = useCallback(async () => {
+    if (!user) {
+      setProfile(null)
+      return
+    }
+    const nextProfile = await fetchProfile(user.id)
+    setProfile(nextProfile)
+  }, [user])
+
+  useEffect(() => {
+    let active = true
+    setProfile(null)
+    if (!user) return
+    void fetchProfile(user.id).then((nextProfile) => {
+      if (active) setProfile(nextProfile)
+    }).catch((error: unknown) => {
+      if (active) setAuthError(error instanceof Error ? error.message : 'Could not load your profile.')
+    })
+    return () => { active = false }
+  }, [user])
+
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+    void Promise.all([fetchCategories(), fetchWards()]).then(([nextCategories, nextWards]) => {
+      if (!active) return
+      setCategories(nextCategories)
+      setWards(nextWards)
+    }).catch((error: unknown) => {
+      if (active) setFeedError(error instanceof Error ? error.message : 'Could not load categories and wards.')
+    })
+    return () => { active = false }
+  }, [])
+
+  const loadPage = useCallback(async (nextPage: number, append: boolean) => {
+    if (!supabase) return
+    const requestId = ++loadRequest.current
+    setLoading(true)
+    setFeedError('')
+    try {
+      const result = await fetchFeed(filters, nextPage)
+      if (requestId !== loadRequest.current) return
+      setPosts((current) => append ? [...current, ...result.items] : result.items)
+      setTotal(result.total)
+      setPage(nextPage)
+    } catch (error) {
+      if (requestId !== loadRequest.current) return
+      setFeedError(error instanceof Error ? error.message : 'Could not load the complaint feed.')
+    } finally {
+      if (requestId === loadRequest.current) setLoading(false)
+    }
+  }, [filters])
+
+  useEffect(() => {
+    void loadPage(0, false)
+  }, [loadPage, refreshKey, user?.id])
+
+  const loadMore = useCallback(async () => {
+    if (!loading && posts.length < total) await loadPage(page + 1, true)
+  }, [loadPage, loading, page, posts.length, total])
+
+  const refreshPosts = useCallback(async () => {
+    setRefreshKey((current) => current + 1)
+  }, [])
+
+  const fetchComplaintDetail = useCallback(async (id: string) => {
+    const report = await fetchComplaint(id)
+    if (!report) return null
+    const timeline: StatusUpdate[] = await fetchStatusHistory(id)
+    return { ...report, timeline }
+  }, [])
+
+  const confirmAdult = useCallback(async () => {
+    await confirmAdultRequest()
+    await refreshProfile()
+  }, [refreshProfile])
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return
+    const { error } = await supabase.auth.signOut()
+    if (error) throw error
+  }, [])
+
   const value = useMemo<AppContextValue>(() => ({
-    posts: state.posts, commentsByPost, suggestions, filters, setFilters, amplified: state.amplified, affected: state.affected, toggleAmplify, toggleAffected,
-    updateStatus, addPost, addComment, addSuggestion,
-  }), [state, commentsByPost, suggestions, filters])
+    user,
+    profile,
+    authReady,
+    isConfigured: Boolean(supabase),
+    setupMessage: supabaseSetupMessage,
+    authError,
+    setAuthError,
+    posts,
+    loading,
+    feedError,
+    total,
+    page,
+    hasMore: posts.length < total,
+    categories,
+    wards,
+    filters,
+    setFilters,
+    loadMore,
+    refreshPosts,
+    fetchComplaintDetail,
+    refreshProfile,
+    confirmAdult,
+    signOut,
+  }), [
+    user, profile, authReady, authError, posts, loading, feedError, total, page,
+    categories, wards, filters, loadMore, refreshPosts, fetchComplaintDetail,
+    refreshProfile, confirmAdult, signOut,
+  ])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

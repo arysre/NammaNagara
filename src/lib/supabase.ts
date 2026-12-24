@@ -1,0 +1,30 @@
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim()
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+
+export const supabase = supabaseUrl && publishableKey
+  ? createClient(supabaseUrl, publishableKey, {
+      auth: {
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: 'pkce',
+        persistSession: true,
+      },
+    })
+  : null
+
+export const supabaseSetupMessage = supabase
+  ? ''
+  : 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your local .env file or GitHub Actions variables.'
+
+export function getAuthRedirectUrl(next = '/feed') {
+  const redirect = new URL(`${window.location.origin}${window.location.pathname}`)
+  redirect.searchParams.set('next', next)
+  return redirect.toString()
+}
+
+export function requireSupabase() {
+  if (!supabase) throw new Error(supabaseSetupMessage)
+  return supabase
+}

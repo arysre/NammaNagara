@@ -1,21 +1,62 @@
-import type { OpenReport } from '../types'
+import type { OpenReport, Report } from '../types'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { fetchMyComplaints } from '../lib/civicApi'
 import { useApp } from '../context/AppContext'
 import PostCard from '../components/PostCard'
 
-export default function ProfilePage({ onOpenPost, employeeEmail, onEmployeeSignOut }: { onOpenPost: OpenReport; employeeEmail: string; onEmployeeSignOut: () => void }) {
-  const { posts, affected } = useApp()
-  const myPosts = posts.filter((post) => post.author === 'Aarav K')
-  const affectedPosts = posts.filter((post) => affected.includes(post.id))
+export default function ProfilePage({ onOpenPost }: { onOpenPost: OpenReport }) {
+  const { user, profile, authReady } = useApp()
+  const [posts, setPosts] = useState<Report[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    if (!user) {
+      setPosts([])
+      return
+    }
+    setLoading(true)
+    setError('')
+    void fetchMyComplaints().then((items) => {
+      if (active) setPosts(items)
+    }).catch((loadError: unknown) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'Could not load your reports.')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [user])
+
+  if (!authReady) return <section className="screen-column"><div className="screen-loading" role="status">Loading account…</div></section>
+
+  if (!user) {
+    return (
+      <section className="screen-column">
+        <div className="page-heading"><span className="eyebrow">Resident account</span><h1>Your reports</h1><p>Sign in to see the complaints you have submitted.</p></div>
+        <Link className="primary-button" to="/auth">Sign in</Link>
+      </section>
+    )
+  }
+
   return (
     <section className="screen-column">
-      {employeeEmail
-        ? <div className="profile-header"><span className="profile-avatar">G</span><div><span className="eyebrow">Demo employee session</span><h1>{employeeEmail}</h1><p>Government Desk preview · identity is not verified</p><button className="quiet-button" onClick={onEmployeeSignOut}>Sign out and switch account</button></div></div>
-        : <div className="profile-header"><span className="profile-avatar">AK</span><div><span className="eyebrow">Demo resident profile</span><h1>Aarav K</h1><p>Bengaluru · Joined for this prototype</p></div></div>}
-      <div className="profile-tabs"><span>My reports <b>{myPosts.length}</b></span><span>Affected by <b>{affectedPosts.length}</b></span></div>
-      <h2 className="section-title">My reports</h2>
-      {myPosts.length ? <div className="post-list">{myPosts.map((post) => <PostCard key={post.id} post={post} onOpen={onOpenPost} />)}</div> : <div className="empty-state compact-empty"><h2>No reports yet</h2><p>Reports you submit will appear here.</p></div>}
-      <h2 className="section-title section-title-spaced">Issues I’m affected by</h2>
-      {affectedPosts.length ? <div className="post-list">{affectedPosts.map((post) => <PostCard key={post.id} post={post} onOpen={onOpenPost} />)}</div> : <div className="empty-state compact-empty"><h2>Nothing marked yet</h2><p>Use “I’m affected” on a report to keep track of it here.</p></div>}
+      <div className="profile-header">
+        <span className="profile-avatar">{profile?.display_name.trim().slice(0, 1).toUpperCase() || 'R'}</span>
+        <div>
+          <span className="eyebrow">Private account details</span>
+          <h1>{profile?.display_name || 'Resident'}</h1>
+          <p>{user.email}</p>
+        </div>
+      </div>
+      {!profile?.adult_confirmed_at && <div className="moderation-state">Age confirmation is required to submit complaints. <Link to="/auth">Confirm that you are 18 or older</Link>.</div>}
+      <div className="profile-tabs"><span>My reports <b>{posts.length}</b></span></div>
+      <h2 className="section-title">Submitted complaints</h2>
+      {error && <div className="form-error" role="alert">{error}</div>}
+      {loading && <div className="screen-loading" role="status">Loading your complaints…</div>}
+      {!loading && posts.length > 0 && <div className="post-list">{posts.map((post) => <PostCard key={post.id} post={post} onOpen={onOpenPost} />)}</div>}
+      {!loading && !posts.length && !error && <div className="empty-state compact-empty"><h2>No complaints yet</h2><p>Your submitted complaints will appear here, including reports still in moderation.</p></div>}
     </section>
   )
 }

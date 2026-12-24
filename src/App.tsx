@@ -1,121 +1,133 @@
 import type { Report } from './types'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { BarChart3, FilePlus2, Flame, House, Map, MessageSquareText, UserRound, Users } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { FilePlus2, Map, MessageSquareText, Shield, UserRound } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import Topbar from './components/Topbar'
 import Filters from './components/Filters'
-import { AboutDialog, HelplineModal, SuggestModal } from './components/UtilityModal'
+import { AboutDialog } from './components/UtilityModal'
 import GrievanceModal from './components/GrievanceModal'
 import DetailModal from './components/DetailModal'
 import Chatbot from './components/Chatbot'
 import { useApp } from './context/AppContext'
 
-const HomePage = lazy(() => import('./screens/HomePage'))
 const FeedPage = lazy(() => import('./screens/FeedPage'))
 const MapPage = lazy(() => import('./screens/MapPage'))
-const AnalyticsPage = lazy(() => import('./screens/AnalyticsPage'))
-const GovDeskPage = lazy(() => import('./screens/GovDeskPage'))
 const ProfilePage = lazy(() => import('./screens/ProfilePage'))
-
-const residentMobileLinks = [
-  { to: '/feed', label: 'Feed', icon: MessageSquareText, end: true },
-  { to: '/map', label: 'Map', icon: Map },
-  { to: '/', label: 'Home', icon: House, end: true },
-  { to: '/analytics', label: 'Stats', icon: BarChart3 },
-  { to: '/profile', label: 'Profile', icon: UserRound },
-]
-const employeeMobileLinks = [
-  { to: '/', label: 'Home', icon: House, end: true },
-  { to: '/feed', label: 'Feed', icon: MessageSquareText, end: true },
-  { to: '/map', label: 'Map', icon: Map },
-  { to: '/gov-desk', label: 'Gov desk', icon: Users },
-  { to: '/analytics', label: 'Stats', icon: BarChart3 },
-  { to: '/profile', label: 'Profile', icon: UserRound },
-]
+const AuthPage = lazy(() => import('./screens/AuthPage'))
+const AdminPage = lazy(() => import('./screens/AdminPage'))
 
 export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { posts, addSuggestion } = useApp()
+  const { user, profile, authReady, isConfigured, authError, feedError, fetchComplaintDetail } = useApp()
   const [showGrievance, setShowGrievance] = useState(false)
-  const [showHelpline, setShowHelpline] = useState(false)
-  const [showSuggest, setShowSuggest] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [activePostId, setActivePostId] = useState<string | null>(null)
-  const [govEmployeeEmail, setGovEmployeeEmail] = useState('')
-  const activePost = useMemo(() => posts.find((post) => post.id === activePostId), [posts, activePostId])
-  const mobileLinks = govEmployeeEmail ? employeeMobileLinks : residentMobileLinks
-  const isHome = location.pathname === '/' && !searchParams.has('post')
-  const usesFilters = ['/feed', '/', '/trending', '/map'].includes(location.pathname)
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); setMobileOpen(false); setShowFilters(false) }, [location.pathname])
+  const [activePost, setActivePost] = useState<Report | null>(null)
+  const [detailError, setDetailError] = useState('')
+  const usesFilters = location.pathname === '/feed'
+
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    setMobileOpen(false)
+    setShowFilters(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    let active = true
     const postId = searchParams.get('post')
-    setActivePostId(postId && posts.some((post) => post.id === postId) ? postId : null)
-  }, [searchParams, posts])
-  const openPost = (post: Report) => setSearchParams({ post: post.id })
+    setActivePost(null)
+    setDetailError('')
+    if (!postId) return
+    void fetchComplaintDetail(postId).then((report) => {
+      if (active) setActivePost(report)
+    }).catch((error: unknown) => {
+      if (active) setDetailError(error instanceof Error ? error.message : 'Could not load this complaint.')
+    })
+    return () => { active = false }
+  }, [fetchComplaintDetail, searchParams, user?.id])
+
+  const openPost = (post: Report) => setSearchParams((current) => {
+    const next = new URLSearchParams(current)
+    next.set('post', post.id)
+    return next
+  })
+
   const closePost = () => {
-    setActivePostId(null)
-    if (searchParams.has('post')) setSearchParams({}, { replace: true })
+    setActivePost(null)
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.delete('post')
+      return next
+    }, { replace: true })
   }
+
+  const beginPost = () => {
+    if (!user || !profile?.adult_confirmed_at) {
+      const next = `${location.pathname}${location.search}`
+      navigate(`/auth?next=${encodeURIComponent(next || '/feed')}`)
+      return
+    }
+    setShowGrievance(true)
+  }
+
+  const openCurrentPost = (post: Report) => {
+    openPost(post)
+  }
+
   return (
-    <div className={`app-shell ${isHome ? 'landing-shell' : 'dashboard-shell'}`}>
-      {isHome ? <Suspense fallback={<div className="screen-loading" role="status">Loading home…</div>}><HomePage onPost={() => setShowGrievance(true)} canPost={!govEmployeeEmail} employee={Boolean(govEmployeeEmail)} /></Suspense> : <>
-      <Sidebar
-        onPost={() => setShowGrievance(true)}
-        onSuggest={() => setShowSuggest(true)}
-        employeeEmail={govEmployeeEmail}
-        onEmployeeSignOut={() => { setGovEmployeeEmail(''); navigate('/') }}
-        mobileOpen={mobileOpen}
-        closeMobile={() => setMobileOpen(false)}
-      />
+    <div className="app-shell dashboard-shell">
+      <Sidebar onPost={beginPost} mobileOpen={mobileOpen} closeMobile={() => setMobileOpen(false)} />
       <div className="main-column">
-        <Topbar onHelpline={() => setShowHelpline(true)} onMenu={() => setMobileOpen(true)} />
+        <Topbar onMenu={() => setMobileOpen(true)} />
         <div className={`content-layout ${usesFilters ? '' : 'content-no-filters'}`}>
           <main className="main-content">
+            {!authReady && <div className="screen-loading" role="status">Connecting account…</div>}
+            {!isConfigured && location.pathname !== '/feed' && <div className="form-error setup-warning" role="alert">{feedError}</div>}
+            {detailError && <div className="form-error" role="alert">{detailError}</div>}
             <Suspense fallback={<div className="screen-loading" role="status">Loading this screen…</div>}>
               <Routes>
                 <Route path="/" element={<Navigate to={{ pathname: '/feed', search: location.search }} replace />} />
-                <Route path="/feed" element={<FeedPage onOpenPost={openPost} onPost={() => setShowGrievance(true)} onFilters={() => setShowFilters(true)} canPost={!govEmployeeEmail} />} />
-                <Route path="/map" element={<MapPage onOpenPost={openPost} />} />
-                <Route path="/trending" element={<FeedPage trending onOpenPost={openPost} onPost={() => setShowGrievance(true)} onFilters={() => setShowFilters(true)} canPost={!govEmployeeEmail} />} />
-                <Route path="/analytics" element={<AnalyticsPage />} />
-                <Route
-                  path="/employee-access"
-                  element={govEmployeeEmail
-                    ? <Navigate to="/gov-desk" replace />
-                    : <GovDeskPage onSignIn={(email) => { setGovEmployeeEmail(email); navigate('/gov-desk') }} />}
-                />
-                <Route path="/gov-desk" element={govEmployeeEmail
-                  ? <GovDeskPage employeeEmail={govEmployeeEmail} onSignOut={() => { setGovEmployeeEmail(''); navigate('/') }} />
-                  : <Navigate to="/employee-access" replace />}
-                />
-                <Route path="/profile" element={<ProfilePage
-                  onOpenPost={openPost}
-                  employeeEmail={govEmployeeEmail}
-                  onEmployeeSignOut={() => { setGovEmployeeEmail(''); navigate('/employee-access') }}
-                />} />
-                <Route path="*" element={<FeedPage onOpenPost={openPost} onPost={() => setShowGrievance(true)} onFilters={() => setShowFilters(true)} canPost={!govEmployeeEmail} />} />
+                <Route path="/feed" element={<FeedPage onOpenPost={openCurrentPost} onPost={beginPost} onFilters={() => setShowFilters(true)} />} />
+                <Route path="/map" element={<MapPage onOpenPost={openCurrentPost} />} />
+                <Route path="/profile" element={<ProfilePage onOpenPost={openCurrentPost} />} />
+                <Route path="/auth" element={<AuthPage />} />
+                <Route path="/admin" element={!authReady
+                  ? <div className="screen-loading" role="status">Connecting account…</div>
+                  : !user
+                    ? <Navigate to="/auth?next=%2Fadmin" replace />
+                    : !profile && !authError
+                      ? <div className="screen-loading" role="status">Loading account…</div>
+                      : profile?.role === 'admin'
+                        ? <AdminPage />
+                        : <Navigate to="/feed" replace />} />
+                <Route path="*" element={<Navigate to="/feed" replace />} />
               </Routes>
             </Suspense>
           </main>
           {usesFilters && <Filters drawerOpen={showFilters} onClose={() => setShowFilters(false)} />}
-          {!usesFilters && <aside className="context-panel"><span className="eyebrow">NammaNagara prototype</span><h2>What’s in this demo</h2><p>Twenty realistic sample reports across Bengaluru areas. All responses and status changes are local to this session.</p><div className="context-stat"><strong>{posts.length}</strong><span>mock reports</span></div><button className="quiet-button" onClick={() => navigate('/feed')}><MessageSquareText size={15} />Back to feed</button><p className="context-disclaimer">Not connected to BBMP, BWSSB, BESCOM or any official service.</p></aside>}
+          {!usesFilters && <aside className="context-panel">
+            <span className="eyebrow">Service note</span>
+            <h2>Independent civic reports</h2>
+            <p>Reports on this site are community submissions. There is no government integration or guarantee of official response.</p>
+            <button className="quiet-button" onClick={() => navigate('/feed')}><MessageSquareText size={15} />Back to feed</button>
+            <p className="context-disclaimer">Ward assignment remains unavailable until official ward boundaries are provided.</p>
+          </aside>}
         </div>
       </div>
       <nav className="mobile-tabbar" aria-label="Mobile navigation">
-        {mobileLinks.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `mobile-tab ${isActive ? 'mobile-tab-active' : ''}`}><Icon size={18} /><span>{label}</span></NavLink>)}
-        {!govEmployeeEmail && <button className="mobile-tab mobile-create" onClick={() => setShowGrievance(true)}><FilePlus2 size={18} /><span>Post</span></button>}
+        <button className="mobile-tab" onClick={() => navigate('/feed')}><MessageSquareText size={18} /><span>Feed</span></button>
+        <button className="mobile-tab" onClick={() => navigate('/map')}><Map size={18} /><span>Map</span></button>
+        <button className="mobile-tab mobile-create" onClick={beginPost}><FilePlus2 size={18} /><span>Post</span></button>
+        <button className="mobile-tab" onClick={() => navigate('/profile')}><UserRound size={18} /><span>My reports</span></button>
+        {profile?.role === 'admin' && <button className="mobile-tab" onClick={() => navigate('/admin')}><Shield size={18} /><span>Admin</span></button>}
       </nav>
-      </>}
       <Chatbot />
       <AboutDialog />
-      {showGrievance && !govEmployeeEmail && <GrievanceModal onClose={() => setShowGrievance(false)} />}
+      {showGrievance && <GrievanceModal onClose={() => setShowGrievance(false)} />}
       {activePost && <DetailModal post={activePost} onClose={closePost} />}
-      {showHelpline && <HelplineModal onClose={() => setShowHelpline(false)} />}
-      {showSuggest && !govEmployeeEmail && <SuggestModal onClose={() => setShowSuggest(false)} onSubmit={addSuggestion} />}
     </div>
   )
 }
