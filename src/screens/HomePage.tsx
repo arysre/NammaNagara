@@ -201,6 +201,7 @@ export default function HomePage({ onPost }: { onPost: () => void }) {
           <span className="landing-mark">N<span>.</span></span><span>NammaNagara</span>
         </Link>
         <p>Independent civic reporting for Bengaluru. Not affiliated with or connected to a government service.</p>
+        <Link to="/privacy">Privacy notice</Link>
         <Link to="/feed">Community feed <ArrowUpRight size={14} /></Link>
       </footer>
     </div>

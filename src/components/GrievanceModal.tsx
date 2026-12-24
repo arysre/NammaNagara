@@ -136,7 +136,7 @@ export default function GrievanceModal({ onClose }: CloseProps) {
                   ? 'The report was rejected during moderation and is not public.'
                   : 'The report is waiting for admin review and is not public yet.'}</p>
             <p className="fine-print">No government agency has received this complaint.</p>
-            <div className="modal-actions"><button className="primary-button" onClick={onClose}>Done</button></div>
+            <div className="modal-actions"><Link className="quiet-button" to="/profile" onClick={onClose}>View in My reports</Link><button className="primary-button" onClick={onClose}>Done</button></div>
           </div>
         ) : (
           <form onSubmit={(event) => void submit(event)} className="grievance-form">

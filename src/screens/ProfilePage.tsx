@@ -1,14 +1,16 @@
 import type { OpenReport, Report } from '../types'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { fetchMyComplaints } from '../lib/civicApi'
+import { Link, useNavigate } from 'react-router-dom'
+import { deleteAccount, fetchMyComplaints } from '../lib/civicApi'
 import { useApp } from '../context/AppContext'
 import PostCard from '../components/PostCard'
 
 export default function ProfilePage({ onOpenPost }: { onOpenPost: OpenReport }) {
-  const { user, profile, authReady } = useApp()
+  const { user, profile, authReady, postsVersion, signOut } = useApp()
+  const navigate = useNavigate()
   const [posts, setPosts] = useState<Report[]>([])
   const [loading, setLoading] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -27,7 +29,26 @@ export default function ProfilePage({ onOpenPost }: { onOpenPost: OpenReport }) 
       if (active) setLoading(false)
     })
     return () => { active = false }
-  }, [user?.id])
+  }, [user?.id, postsVersion])
+
+  const handleDeleteAccount = async () => {
+    if (!window.confirm('Delete your account, your reports, and their photos? This cannot be undone.')) return
+    setDeleting(true)
+    setError('')
+    try {
+      await deleteAccount()
+      try {
+        await signOut()
+      } catch {
+        // The account is already gone; signing out is best-effort cleanup.
+      }
+      navigate('/', { replace: true })
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Could not delete your account.')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   if (!authReady) return <section className="screen-column"><div className="screen-loading" role="status">Loading account…</div></section>
 
@@ -57,6 +78,11 @@ export default function ProfilePage({ onOpenPost }: { onOpenPost: OpenReport }) 
       {loading && <div className="screen-loading" role="status">Loading your complaints…</div>}
       {!loading && posts.length > 0 && <div className="post-list">{posts.map((post) => <PostCard key={post.id} post={post} onOpen={onOpenPost} />)}</div>}
       {!loading && !posts.length && !error && <div className="empty-state compact-empty"><h2>No complaints yet</h2><p>Your submitted complaints will appear here, including reports still in moderation.</p></div>}
+      <section className="account-data">
+        <h2 className="section-title">Account and data</h2>
+        <p>You can delete your account, your reports and their photos at any time. <Link to="/privacy">Read the privacy notice</Link>.</p>
+        <button className="quiet-button" onClick={() => void handleDeleteAccount()} disabled={deleting}>{deleting ? 'Deleting account…' : 'Delete my account'}</button>
+      </section>
     </section>
   )
 }

@@ -39,6 +39,7 @@ export default function Sidebar({
           {user
             ? <button className="employee-session-button" onClick={() => void signOut().catch((error: unknown) => setAuthError(error instanceof Error ? error.message : 'Could not sign out.'))}>Sign out</button>
             : <NavLink to="/auth" onClick={closeMobile}>Sign in</NavLink>}
+          <NavLink to="/privacy" onClick={closeMobile}>Privacy notice</NavLink>
           <a href="#about" onClick={(event) => {
             event.preventDefault()
             document.querySelector<HTMLDialogElement>('#about-modal')?.showModal()

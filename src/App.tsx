@@ -17,6 +17,7 @@ const ProfilePage = lazy(() => import('./screens/ProfilePage'))
 const AuthPage = lazy(() => import('./screens/AuthPage'))
 const AdminPage = lazy(() => import('./screens/AdminPage'))
 const HomePage = lazy(() => import('./screens/HomePage'))
+const PrivacyPage = lazy(() => import('./screens/PrivacyPage'))
 
 export default function App() {
   const location = useLocation()
@@ -110,6 +111,7 @@ export default function App() {
                 <Route path="/map" element={<MapPage onOpenPost={openCurrentPost} />} />
                 <Route path="/profile" element={<ProfilePage onOpenPost={openCurrentPost} />} />
                 <Route path="/auth" element={<AuthPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/admin" element={!authReady
                   ? <div className="screen-loading" role="status">Connecting account…</div>
                   : !user

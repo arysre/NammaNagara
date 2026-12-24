@@ -22,6 +22,7 @@ interface AppContextValue {
   authError: string
   setAuthError: (message: string) => void
   posts: Report[]
+  postsVersion: number
   loading: boolean
   feedError: string
   total: number
@@ -95,13 +96,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const userId = user?.id
 
   const refreshProfile = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setProfile(null)
       return
     }
-    const nextProfile = await fetchProfile(user.id)
+    const nextProfile = await fetchProfile(userId)
     setProfile(nextProfile)
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
     let active = true
@@ -186,6 +187,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     authError,
     setAuthError,
     posts,
+    postsVersion: refreshKey,
     loading,
     feedError,
     total,
@@ -202,7 +204,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     confirmAdult,
     signOut,
   }), [
-    user, profile, authReady, authError, posts, loading, feedError, total, page,
+    user, profile, authReady, authError, posts, refreshKey, loading, feedError, total, page,
     categories, wards, filters, loadMore, refreshPosts, fetchComplaintDetail,
     refreshProfile, confirmAdult, signOut,
   ])

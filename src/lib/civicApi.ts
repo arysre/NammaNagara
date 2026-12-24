@@ -328,6 +328,12 @@ export async function updateComplaintStatus(
   if (error) throw error
 }
 
+export async function deleteAccount() {
+  const { data, error } = await requireSupabase().functions.invoke<{ deleted?: boolean }>('delete-account')
+  if (error) throw error
+  if (!data?.deleted) throw new Error('The account deletion service did not confirm deletion.')
+}
+
 export async function markReportReviewed(reportId: string) {
   const { error } = await requireSupabase()
     .from('reports')

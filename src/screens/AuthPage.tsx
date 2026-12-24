@@ -14,6 +14,7 @@ export default function AuthPage() {
   const [adultConfirmed, setAdultConfirmed] = useState(false)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
+  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null)
   const next = searchParams.get('next')
   const returnTo = next?.startsWith('/') && !next.startsWith('//') ? next : '/feed'
 
@@ -22,6 +23,20 @@ export default function AuthPage() {
       navigate(returnTo, { replace: true })
     }
   }, [navigate, profile?.adult_confirmed_at, returnTo, user])
+
+  useEffect(() => {
+    const url = import.meta.env.VITE_SUPABASE_URL?.trim()
+    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+    if (!url || !key) return
+    let active = true
+    void fetch(`${url.replace(/\/$/, '')}/auth/v1/settings`, { headers: { apikey: key } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((settings: { external?: { google?: boolean } } | null) => {
+        if (active && typeof settings?.external?.google === 'boolean') setGoogleEnabled(settings.external.google)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
 
   const signInWithGoogle = async () => {
     if (!supabase) {
@@ -100,10 +115,14 @@ export default function AuthPage() {
       {(authError || error) && <div className="form-error" role="alert">{error || authError}</div>}
       {!user ? (
         <div className="auth-card">
-          <button className="quiet-button auth-google" onClick={() => void signInWithGoogle()} disabled={working || !supabase}>
-            Continue with Google
-          </button>
-          <div className="auth-divider"><span>or use email</span></div>
+          {googleEnabled !== false && (
+            <>
+              <button className="quiet-button auth-google" onClick={() => void signInWithGoogle()} disabled={working || !supabase}>
+                Continue with Google
+              </button>
+              <div className="auth-divider"><span>or use email</span></div>
+            </>
+          )}
           {emailSent ? (
             <div className="success-note" role="status"><Mail size={15} />Check {email} for your sign-in link.</div>
           ) : (
@@ -117,7 +136,7 @@ export default function AuthPage() {
               </button>
             </form>
           )}
-          <p className="fine-print">Email access uses a one-time sign-in link. Google sign-in requires OAuth to be enabled in the Supabase dashboard.</p>
+          <p className="fine-print">Email access uses a one-time sign-in link. {googleEnabled === false ? 'Google sign-in is not enabled on this deployment, so use email.' : 'Google sign-in requires OAuth to be enabled in the Supabase dashboard.'}</p>
         </div>
       ) : (
         <form className="auth-card grievance-form" onSubmit={(event) => void confirmAge(event)}>

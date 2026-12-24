@@ -14,9 +14,10 @@ The site uses React, TypeScript, Vite, React Router hash routes, and Supabase. G
 - One report per resident per published complaint, and a database-protected admin queue for moderation, report review, and status updates.
 - Optional admin-triggered AI moderation, similar-complaint search, and a records-only status chatbot. New submissions remain private until an admin approves them; AI errors keep them held for admin review.
 - Private Supabase Storage bucket with owner/admin access to private submissions and signed URLs for published photos.
+- A privacy notice at `/privacy` and self-serve account deletion from **My reports**, which removes the account, its reports, status history, flags and uploaded photos.
 - Row-level security policies and pgTAP checks in `supabase/tests/rls.sql`.
 
-Categories are seeded as roads, garbage, streetlights, drainage, and water leaks. Department mappings are empty and marked unverified. No user names, account emails, or user IDs are included as separate AI request fields. Complaint text is redacted for likely emails, phone numbers, UUIDs, and capitalized names before AI use; this is heuristic and cannot guarantee that all personal information is removed. The posting form warns residents not to include personal information. Google AI Studio's [free-tier terms](https://ai.google.dev/gemini-api/terms) may allow submitted text to be used to improve Google's products; check current terms before enabling Gemini.
+Categories are seeded as roads, garbage, streetlights, drainage, and water leaks. Department mappings are empty and marked unverified. No user names, account emails, or user IDs are included as separate AI request fields. Text sent to Gemini moderation is redacted for likely emails, phone numbers, UUIDs and names (including capitalized words); embedding input has emails, phone numbers, UUIDs and explicit name patterns removed while place names and other capitalized words are kept. This is heuristic and cannot guarantee that all personal information is removed. The posting form warns residents not to include personal information. Google AI Studio's [free-tier terms](https://ai.google.dev/gemini-api/terms) may allow submitted text to be used to improve Google's products; check current terms before enabling Gemini.
 
 ## Run locally
 
@@ -69,7 +70,9 @@ The first migration creates the schema, storage bucket, triggers, grants, and ro
 In **Authentication → URL Configuration**, set:
 
 - Site URL: `https://arysre.github.io/NammaNagara/`
-- Additional redirect URLs: `http://localhost:5173`, `http://localhost:5173/NammaNagara/`, and `https://arysre.github.io/NammaNagara/`
+- Additional redirect URLs: `http://localhost:5173`, `http://localhost:5173/NammaNagara/`, `https://arysre.github.io/NammaNagara/`, and `https://arysre.github.io/NammaNagara/**` (the wildcard entry is required because sign-in returns with a `next` query parameter)
+
+The Google button is hidden automatically when the Google provider is disabled in Supabase; enable Google with the OAuth client below or leave it off.
 
 Email magic links use Supabase's configured email provider. For Google, create an OAuth web client in Google Cloud Console and set its authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`. Then enable Google under **Authentication → Sign In / Providers** in Supabase, enter the OAuth client ID and secret there, and save. OAuth secrets belong only in the provider dashboard, not in this repository.
 
@@ -82,13 +85,14 @@ npx supabase@latest login
 npx supabase@latest link --project-ref <project-ref>
 ```
 
-Deploy the four functions:
+Deploy the five functions:
 
 ```sh
 npx supabase@latest functions deploy moderate-complaint
 npx supabase@latest functions deploy similar-complaints
 npx supabase@latest functions deploy civic-chat
 npx supabase@latest functions deploy index-approved-complaint
+npx supabase@latest functions deploy delete-account
 ```
 
 The four Edge Functions are deployed to the hosted project with JWT verification enabled. Supabase provides the function runtime's `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Do not copy the service-role key into GitHub, the frontend, or a Vite variable. The Gemini key is optional and is not configured on the hosted project; without it, new submissions remain private and pending for admin review, and AI review returns them held. To enable admin-triggered AI review, create a Gemini API key in Google AI Studio and set it as a server-side function secret:
