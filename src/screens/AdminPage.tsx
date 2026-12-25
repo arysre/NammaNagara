@@ -40,7 +40,7 @@ const nextStatuses: ComplaintStatus[] = ['open', 'acknowledged', 'in_progress', 
 
 function recommendationSummary(result: AIReviewResult) {
   if (!result.configured) {
-    return 'AI moderation is not configured. Review this complaint manually before approving or rejecting.'
+    return 'External AI moderation is disabled for live records. Review this complaint manually before approving or rejecting.'
   }
   if (result.unavailable) {
     return 'AI service was unavailable. Review this complaint manually before approving or rejecting.'
@@ -211,7 +211,7 @@ export default function AdminPage() {
                       <span className="status-chip">{complaint.moderationStatus === 'held' ? 'Held' : 'Pending'}</span>
                     </div>
                     <p>{complaint.description}</p>
-                    {complaint.photoUrl && <img className="admin-photo" src={complaint.photoUrl} alt="Complaint attachment for review" />}
+                    {complaint.photoUrl && <a className="admin-photo-link" href={complaint.photoUrl} target="_blank" rel="noreferrer"><img className="admin-photo" src={complaint.photoUrl} alt={`Photograph for ${complaint.title}`} /><span>View full photograph (opens in a new tab)</span></a>}
                     {recommendation && (
                       <p className="moderation-state" role="status">{recommendationSummary(recommendation)}</p>
                     )}
