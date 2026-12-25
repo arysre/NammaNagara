@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(30);
+select extensions.plan(35);
 
 insert into auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -20,17 +20,18 @@ update public.profiles
 set role = 'admin'
 where id = '10000000-0000-0000-0000-000000000003';
 
--- 1. RLS enabled on all application and rate-limit tables
+-- 1. RLS enabled on all application, rate-limit, and AI budget tables
 select extensions.is(
   (select count(*)::integer
     from pg_catalog.pg_class
     where relnamespace = 'public'::pg_catalog.regnamespace
       and relname in ('profiles', 'departments', 'categories', 'wards',
         'complaints', 'status_updates', 'reports', 'posting_attempts',
-        'report_attempts', 'function_rate_limits')
+        'report_attempts', 'function_rate_limits', 'ai_usage_buckets',
+        'user_quota_versions')
       and relrowsecurity),
-  10,
-  'Row-level security is enabled on every application and rate-limit table'
+  12,
+  'Row-level security is enabled on every application, rate-limit, quota, and AI budget table'
 );
 
 insert into public.complaints (
@@ -205,6 +206,11 @@ select extensions.throws_ok(
 reset role;
 
 -- 18-20. photo_path owner binding & subfolder/uniqueness checks (SEN-001b & MISS-001)
+-- Clear test-fixture posting_attempts for user 1 so the BEFORE INSERT rate-limit trigger
+-- does not mask the CHECK (23514) and UNIQUE (23505) constraints below.
+delete from public.posting_attempts
+where user_id = '10000000-0000-0000-0000-000000000001';
+
 select extensions.throws_ok(
   $$insert into public.complaints (user_id, category_id, title, description, location, photo_path)
     values (
@@ -350,6 +356,43 @@ select extensions.throws_ok(
   'P0001',
   'Report rate limit exceeded. Try again later.',
   'Reporting is rate-limited to fifteen flags per hour per user'
+);
+reset role;
+
+-- 31-34. Phase 6 AI shared budget table & RPC checks
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000001';
+select extensions.throws_ok(
+  $$select * from public.ai_usage_buckets$$,
+  '42501',
+  null,
+  'Authenticated users cannot read ai_usage_buckets'
+);
+select extensions.throws_ok(
+  $$select public.consume_ai_provider_call('chat', 15, 500, 400)$$,
+  '42501',
+  null,
+  'Authenticated users cannot invoke consume_ai_provider_call'
+);
+reset role;
+
+delete from public.ai_usage_buckets;
+select extensions.is(
+  ((public.consume_ai_provider_call('chat', 2, 5, 1)) ->> 'allowed')::boolean,
+  true,
+  'First chat call is allowed within purpose reserve'
+);
+select extensions.is(
+  (public.consume_ai_provider_call('chat', 2, 5, 1)) ->> 'reason',
+  'purpose_rpd',
+  'Second chat call is blocked when purpose reserve (1) is exhausted'
+);
+set local role authenticated;
+select extensions.throws_ok(
+  $$select * from public.user_quota_versions$$,
+  '42501',
+  null,
+  'Authenticated users cannot read user_quota_versions'
 );
 reset role;
 
