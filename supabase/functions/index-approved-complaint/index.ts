@@ -1,5 +1,5 @@
 import { authenticatedRequest, serviceClient } from '../_shared/auth.ts'
-import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
+import { handlePreflight, jsonResponse } from '../_shared/cors.ts'
 import { embedText, toPgVector } from '../_shared/embedding.ts'
 
 function isUuid(value: unknown): value is string {
@@ -8,25 +8,25 @@ function isUuid(value: unknown): value is string {
 }
 
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
-  if (request.method !== 'POST') return jsonResponse({ error: 'Method not allowed.' }, 405)
+  if (request.method === 'OPTIONS') return handlePreflight(request)
+  if (request.method !== 'POST') return jsonResponse({ error: 'Method not allowed.' }, 405, request)
   const authenticated = await authenticatedRequest(request)
-  if (!authenticated) return jsonResponse({ error: 'Authentication required.' }, 401)
+  if (!authenticated) return jsonResponse({ error: 'Authentication required.' }, 401, request)
 
   let body: { complaintId?: unknown }
   try {
     body = await request.json()
   } catch {
-    return jsonResponse({ error: 'Invalid JSON body.' }, 400)
+    return jsonResponse({ error: 'Invalid JSON body.' }, 400, request)
   }
-  if (!isUuid(body.complaintId)) return jsonResponse({ error: 'Invalid complaint ID.' }, 400)
+  if (!isUuid(body.complaintId)) return jsonResponse({ error: 'Invalid complaint ID.' }, 400, request)
 
   const { data: profile, error: profileError } = await authenticated.client
     .from('profiles')
     .select('role')
     .eq('id', authenticated.user.id)
     .single()
-  if (profileError || profile?.role !== 'admin') return jsonResponse({ error: 'Admin access required.' }, 403)
+  if (profileError || profile?.role !== 'admin') return jsonResponse({ error: 'Admin access required.' }, 403, request)
 
   const privileged = serviceClient()
   const { data: complaint, error: complaintError } = await privileged.from('complaints')
@@ -34,7 +34,7 @@ Deno.serve(async (request) => {
     .eq('id', body.complaintId)
     .eq('moderation_status', 'approved')
     .single()
-  if (complaintError) return jsonResponse({ error: 'Approved complaint not found.' }, 404)
+  if (complaintError) return jsonResponse({ error: 'Approved complaint not found.' }, 404, request)
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -43,10 +43,10 @@ Deno.serve(async (request) => {
         .update({ embedding: toPgVector(embedding) })
         .eq('id', complaint.id)
         .eq('moderation_status', 'approved')
-      if (!error) return jsonResponse({ indexed: true })
+      if (!error) return jsonResponse({ indexed: true }, 200, request)
     } catch {
       // Try once more before reporting the failure.
     }
   }
-  return jsonResponse({ error: 'Could not save the complaint embedding.' }, 503)
+  return jsonResponse({ error: 'Could not save the complaint embedding.' }, 503, request)
 })
