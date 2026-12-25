@@ -1,17 +1,31 @@
 import type { FormEvent } from 'react'
 import { Bot, MessageCircle, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { supabase } from '../lib/supabase'
+
+interface CitedComplaint {
+  id: string
+  title: string
+  categoryId: string
+  status: string
+}
+
+type ChatMode = 'records_only' | 'records_only_fallback' | 'ai_summary'
 
 interface ChatMessage {
   from: 'bot' | 'you'
   text: string
+  mode?: ChatMode
+  citedComplaints?: CitedComplaint[]
+  translationUsed?: boolean
 }
 
+const MAX_HISTORY_MESSAGES = 6
+
 const initialMessages: ChatMessage[] = [
-  { from: 'bot', text: 'Ask about a civic issue. Answers use complaint records from this site only.' },
+  { from: 'bot', text: 'Ask about a civic issue. Answers use approved complaint records from this site only. Do not include names, phone numbers, or UPI IDs.' },
 ]
 
 export default function Chatbot() {
@@ -24,7 +38,12 @@ export default function Chatbot() {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const endRef = useRef<HTMLDivElement>(null)
   const prevUserIdRef = useRef<string | undefined>(user?.id)
+
+  useEffect(() => {
+    if (open) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [messages, open, working])
 
   useEffect(() => {
     if (location.pathname === '/auth') {
@@ -80,23 +99,43 @@ export default function Chatbot() {
       setInput('')
       return
     }
-    setWorking(true)
-    setInput('')
+    const history = messages
+      .slice(1)
+      .slice(-MAX_HISTORY_MESSAGES)
+      .map((item) => ({
+        role: item.from === 'you' ? 'user' : 'assistant',
+        text: item.text.slice(0, 400),
+      }))
     setMessages((current) => [...current, { from: 'you', text: query }])
+    setInput('')
+    setWorking(true)
     try {
-      const { data, error } = await supabase.functions.invoke<{ answer: string }>('civic-chat', {
-        body: { query },
+      const { data, error } = await supabase.functions.invoke<{
+        answer?: string
+        mode?: ChatMode
+        citedComplaints?: CitedComplaint[]
+        translationUsed?: boolean
+      }>('civic-chat', {
+        body: { query, history },
       })
+      if (error || !data?.answer) throw error || new Error('No response from search service.')
+      const citations = Array.isArray(data.citedComplaints)
+        ? data.citedComplaints.filter((c) => c && typeof c.id === 'string' && typeof c.title === 'string')
+        : []
       setMessages((current) => [
         ...current,
-        { from: 'bot', text: error ? `Could not search complaint records: ${error.message}` : data?.answer || 'No answer was returned from the complaint records.' },
+        {
+          from: 'bot',
+          text: data.answer || 'No matching records found.',
+          mode: data.mode,
+          citedComplaints: citations,
+          translationUsed: Boolean(data.translationUsed),
+        },
       ])
-    } catch (requestError) {
+    } catch {
       setMessages((current) => [
         ...current,
-        { from: 'bot', text: requestError instanceof Error
-          ? `Could not search complaint records: ${requestError.message}`
-          : 'Could not search complaint records. Try again later.' },
+        { from: 'bot', text: 'Complaint search is temporarily unavailable. Use the feed filters or try again later.' },
       ])
     } finally {
       setWorking(false)
@@ -112,8 +151,34 @@ export default function Chatbot() {
           <button className="icon-button" onClick={closePanel} aria-label="Close chat"><X size={17} /></button>
         </header>
         <div className="chat-messages" aria-live="polite">
-          {messages.map((message, index) => <p key={`${index}-${message.from}`} className={`chat-message chat-${message.from}`}>{message.text}</p>)}
+          {messages.map((message, index) => (
+            <div key={`${index}-${message.from}`} className={`chat-message chat-${message.from}`}>
+              <p>{message.text}</p>
+              {message.mode === 'ai_summary' && (
+                <small className="chat-mode-note">AI summary — verify against cited records below.</small>
+              )}
+              {message.mode === 'records_only_fallback' && (
+                <small className="chat-mode-note">Showing matching site records (assistant summary unavailable).</small>
+              )}
+              {message.translationUsed && (
+                <small className="chat-mode-note">Search query translated for English complaint matching.</small>
+              )}
+              {message.citedComplaints && message.citedComplaints.length > 0 && (
+                <ul className="chat-citations">
+                  {message.citedComplaints.map((item) => (
+                    <li key={item.id}>
+                      <Link to={`/feed?post=${encodeURIComponent(item.id)}`} onClick={() => setOpen(false)}>
+                        {item.title}
+                      </Link>
+                      <span>{item.status.replaceAll('_', ' ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
           {working && <p className="chat-message chat-bot" role="status">Searching…</p>}
+          <div ref={endRef} />
         </div>
         <form className="chat-form" onSubmit={(event) => void send(event)}>
           <input ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} maxLength={500} placeholder={user ? 'Describe the issue' : 'Sign in to search reports'} aria-label="Ask about a civic issue" />

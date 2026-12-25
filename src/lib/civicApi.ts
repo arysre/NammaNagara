@@ -155,6 +155,36 @@ function applyFeedFilters<T extends {
   return next
 }
 
+export interface FeedStats {
+  open: number
+  acknowledged: number
+  in_progress: number
+  resolved: number
+}
+
+export async function fetchFeedStats(): Promise<FeedStats> {
+  const client = requireSupabase()
+  const statuses: (keyof FeedStats)[] = ['open', 'acknowledged', 'in_progress', 'resolved']
+  const results = await Promise.all(
+    statuses.map((status) =>
+      client
+        .from('complaint_feed')
+        .select('id', { count: 'exact', head: true })
+        .eq('moderation_status', 'approved')
+        .eq('status', status),
+    ),
+  )
+  for (const res of results) {
+    if (res.error) throw res.error
+  }
+  return {
+    open: results[0].count ?? 0,
+    acknowledged: results[1].count ?? 0,
+    in_progress: results[2].count ?? 0,
+    resolved: results[3].count ?? 0,
+  }
+}
+
 export async function fetchFeed(filters: FiltersState, page: number) {
   const client = requireSupabase()
   const baseQuery = client.from('complaint_feed')

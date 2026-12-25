@@ -41,8 +41,11 @@ export default function PrivacyPage() {
           best-effort redaction of emails, UPI handles, phone numbers, account IDs, simple flat/door markers,
           and likely names. AI moderation is recommendation-only; a human administrator must approve every
           complaint before publication. Similar-complaint and complaint-search embeddings are computed by
-          Supabase&apos;s built-in embedding model after contact details are redacted. If Gemini&apos;s free tier is
-          enabled, review Google&apos;s current API terms regarding submitted text before use.
+          Supabase&apos;s built-in embedding model after contact details are redacted. When optional AI-assisted
+          complaint search is enabled by the deployment operator, redacted search queries and matched approved
+          records may be sent to Google Gemini to summarize results, falling back to records-only output if
+          disabled or unavailable. If Gemini&apos;s free tier is enabled, review Google&apos;s current API terms
+          regarding submitted text before use.
         </li>
       </ul>
 
