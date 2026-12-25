@@ -1,3 +1,4 @@
+import { similarityInputError } from '../supabase/functions/_shared/similarity.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { escapeIlikePattern, oauthCallbackErrorMessage, sanitizeNextPath } from '../src/lib/validation.ts'
@@ -32,4 +33,15 @@ test('oauthCallbackErrorMessage maps allowlisted codes and hides arbitrary text'
     oauthCallbackErrorMessage('Call +91-9999999999 support now', null, false),
     'Sign-in could not be completed. Please try again.',
   )
+})
+
+test('similarity validation shares trimmed frontend and backend limits', () => {
+  assert.match(similarityInputError('road', 'Long enough description', 'roads'), /title/)
+  assert.match(similarityInputError('Valid title', 'short', 'roads'), /description/)
+  assert.match(similarityInputError('Valid title', 'Long enough description', ''), /category/)
+  assert.equal(similarityInputError(' 12345 ', ' 1234567890 ', 'roads'), '')
+  assert.equal(similarityInputError('a'.repeat(120), 'b'.repeat(5000), 'roads'), '')
+  assert.match(similarityInputError('a'.repeat(121), 'b'.repeat(10), 'roads'), /title/)
+  assert.match(similarityInputError('Valid title', 'b'.repeat(5001), 'roads'), /description/)
+  assert.match(similarityInputError(null, [], 'roads'), /title/)
 })

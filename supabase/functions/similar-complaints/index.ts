@@ -1,3 +1,4 @@
+import { similarityInputError } from '../_shared/similarity.ts'
 import { authenticatedRequest, serviceClient } from '../_shared/auth.ts'
 import { handlePreflight, jsonResponse } from '../_shared/cors.ts'
 import { embedText, toPgVector } from '../_shared/embedding.ts'
@@ -11,15 +12,16 @@ Deno.serve(async (request) => {
 
   let body: { title?: unknown; description?: unknown; categoryId?: unknown }
   try {
-    body = await request.json()
+    const parsed = await request.json()
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return jsonResponse({ error: 'Provide a JSON object with title, description, and category.' }, 400, request)
+    }
+    body = parsed
   } catch {
     return jsonResponse({ error: 'Invalid JSON body.' }, 400, request)
   }
-  if (typeof body.title !== 'string' || body.title.trim().length < 5 || body.title.length > 120
-    || typeof body.description !== 'string' || body.description.trim().length < 10 || body.description.length > 5000
-    || typeof body.categoryId !== 'string' || !/^[a-z][a-z0-9_]*$/.test(body.categoryId)) {
-    return jsonResponse({ error: 'Provide a valid title, description, and category.' }, 400, request)
-  }
+  const validationError = similarityInputError(body.title, body.description, body.categoryId)
+  if (validationError) return jsonResponse({ error: validationError }, 400, request)
 
   try {
     const privileged = serviceClient()

@@ -1,3 +1,4 @@
+import { similarityInputError } from '../../supabase/functions/_shared/similarity'
 import type {
   AIReviewResult,
   Category,
@@ -277,13 +278,16 @@ export async function findSimilarComplaints(
   description: string,
   categoryId: string,
 ): Promise<SimilarComplaint[]> {
+  const validationError = similarityInputError(title, description, categoryId)
+  if (validationError) throw new Error(validationError)
   const { data, error } = await requireSupabase().functions.invoke<{
     matches: SimilarComplaint[]
   }>('similar-complaints', {
-    body: { title, description, categoryId },
+    body: { title: title.trim(), description: description.trim(), categoryId },
   })
-  if (error) throw error
-  return data?.matches || []
+  if (error) throw new Error(await functionErrorMessage(error, 'Similarity search could not connect. Check your connection and try again.'))
+  if (!data || !Array.isArray(data.matches)) throw new Error('Similarity search returned an invalid response. Try again.')
+  return data.matches
 }
 
 export async function submitComplaint(input: {

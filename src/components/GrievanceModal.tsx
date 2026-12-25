@@ -1,3 +1,4 @@
+import { similarityInputError } from '../../supabase/functions/_shared/similarity'
 import type { FormEvent } from 'react'
 import type { Coordinates, SimilarComplaint } from '../types'
 import { FileImage, LoaderCircle, MapPin, X } from 'lucide-react'
@@ -56,21 +57,24 @@ export default function GrievanceModal({ onClose }: CloseProps) {
   }
 
   const checkSimilar = async () => {
-    if (!title.trim() || !description.trim() || !categoryId) {
-      setSimilarError('Enter a title, description, and category before checking.')
+    const validationError = similarityInputError(title, description, categoryId)
+    if (validationError) {
+      setCheckedKey('')
+      setSimilarError(validationError)
       return
     }
+    setCheckedKey('')
     setSimilarLoading(true)
     setSimilarError('')
     setSimilar([])
     try {
       setSimilar(await findSimilarComplaints(title, description, categoryId))
+      setCheckedKey(currentKey)
     } catch (similarCheckError) {
       setSimilarError(similarCheckError instanceof Error
-        ? `Similar complaint search is unavailable: ${similarCheckError.message}`
-        : 'Similar complaint search is unavailable. You may still submit.')
+        ? similarCheckError.message
+        : 'Similarity search is unavailable. Try again before submitting.')
     } finally {
-      setCheckedKey(currentKey)
       setSimilarLoading(false)
     }
   }
@@ -145,15 +149,15 @@ export default function GrievanceModal({ onClose }: CloseProps) {
           <form onSubmit={(event) => void submit(event)} className="grievance-form">
             <label className="form-field">
               <span>Title</span>
-              <input required minLength={5} maxLength={120} value={title} onChange={(event) => { setTitle(event.target.value); setCheckedKey('') }} placeholder="Describe the issue briefly" />
+              <input required minLength={5} maxLength={120} value={title} disabled={similarLoading} onChange={(event) => { setTitle(event.target.value); setCheckedKey('') }} placeholder="Describe the issue briefly" />
             </label>
             <label className="form-field">
               <span>Description</span>
-              <textarea required minLength={10} rows={4} maxLength={5000} value={description} onChange={(event) => { setDescription(event.target.value); setCheckedKey('') }} placeholder="Add details that help explain the problem." />
+              <textarea required minLength={10} rows={4} maxLength={5000} value={description} disabled={similarLoading} onChange={(event) => { setDescription(event.target.value); setCheckedKey('') }} placeholder="Add details that help explain the problem." />
             </label>
             <label className="form-field">
               <span>Category</span>
-              <select required value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setCheckedKey('') }}>
+              <select required value={categoryId} disabled={similarLoading} onChange={(event) => { setCategoryId(event.target.value); setCheckedKey('') }}>
                 <option value="" disabled>Select a category</option>
                 {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select>
@@ -173,9 +177,9 @@ export default function GrievanceModal({ onClose }: CloseProps) {
             <p className="fine-print">In the browser, photos are resized, converted to JPEG, and re-encoded to remove EXIF metadata before upload. Maximum uploaded size: 5 MB.</p>
             <div className="similar-box">
               <strong>Similar complaints</strong>
-              {similar.length
+              {checkedKey === currentKey && similar.length
                 ? similar.map((item) => <div className="similar-item" key={item.id}><span>{item.title}</span><span className="status-chip">{statusLabel(item.status)}</span></div>)
-                : <p>{checkedKey === currentKey ? 'No close matching complaints found in the records.' : 'Check existing reports before submitting.'}</p>}
+                : <p>{similarLoading ? 'Searching complaint records...' : similarError ? 'Similarity search has not completed successfully.' : checkedKey === currentKey ? 'No close matching complaints found in the records.' : 'Check existing reports before submitting.'}</p>}
               {similarError && <p className="form-error" role="alert">{similarError}</p>}
               <button type="button" className="quiet-button" onClick={() => void checkSimilar()} disabled={similarLoading || checking}>
                 {similarLoading ? 'Checking…' : 'Check for similar complaints'}
