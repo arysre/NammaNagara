@@ -311,3 +311,14 @@ Deno.test('sanitize: national identifiers removed without dropping civic area', 
   assert(!cleaned.includes('ABCDE1234F') && !cleaned.includes('1234 5678 9012'), 'identifiers removed')
   assert(cleaned.includes('pothole near Indiranagar'), 'civic context preserved')
 })
+
+Deno.test('chat: platform capabilities apply with and without retrieved records', () => {
+  for (const query of ['How do I report a pothole?', '???? ??????????? ?????', '?????? ???? ???? ?????']) {
+    const payload = buildGroundedChatPayload(query, [], query.startsWith('How') ? [{ id: 'fictional-test', title: 'Synthetic pothole', category_id: 'roads', status: 'open', similarity: 1 }] : [])
+    const instructions = payload.systemInstruction.parts.map(part => part.text).join(' ')
+    for (const required of ['Signed-in users can submit', 'photographs and map locations', 'search for similar issues', 'track their submitted reports', 'Government Desk', 'not an official government platform', 'does not automatically file it with BBMP', 'do not represent official government resolution statuses', 'cannot submit complaints, change records or perform administrative actions yourself', 'both grounded answers and general civic guidance in every conversation language']) {
+      assert(instructions.includes(required), `Missing platform context: ${required}`)
+    }
+    assert(!instructions.includes('you CANNOT file, approve, reject, or update complaints'), 'ambiguous platform limitation removed')
+  }
+})
