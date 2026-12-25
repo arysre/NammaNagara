@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { getAuthRedirectUrl, supabase, supabaseSetupMessage } from '../lib/supabase'
+import { getAuthRedirectUrl, isLocalDemoLoginEnabled, supabase, supabaseSetupMessage } from '../lib/supabase'
 import { oauthCallbackErrorMessage, sanitizeNextPath } from '../lib/validation'
 
 export default function AuthPage() {
@@ -14,6 +14,8 @@ export default function AuthPage() {
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
   const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null)
+  const [demoPassword, setDemoPassword] = useState('')
+  const showLocalDemo = isLocalDemoLoginEnabled()
   const returnTo = sanitizeNextPath(searchParams.get('next'))
   const callbackError = oauthCallbackErrorMessage(
     searchParams.get('error'),
@@ -58,6 +60,28 @@ export default function AuthPage() {
     }
   }
 
+  const signInWithDemo = async (email: string) => {
+    if (!supabase || !showLocalDemo) return
+    if (!demoPassword) {
+      setError('Enter the local demo password to sign in.')
+      return
+    }
+    setWorking(true)
+    setError('')
+    setAuthError('')
+    const { error: authRequestError } = await supabase.auth.signInWithPassword({
+      email,
+      password: demoPassword,
+    })
+    if (authRequestError) {
+      setError(authRequestError.message)
+      setWorking(false)
+      return
+    }
+    setDemoPassword('')
+    setWorking(false)
+  }
+
   const confirmAge = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!adultConfirmed) return
@@ -99,16 +123,52 @@ export default function AuthPage() {
       </div>
       {(authError || error || callbackError) && <div className="form-error" role="alert">{error || authError || callbackError}</div>}
       {!user ? (
-        <div className="auth-card">
-          {googleEnabled === false ? (
-            <div className="moderation-state" role="status">Google sign-in is not available on this deployment right now. Please try again later.</div>
-          ) : (
-            <button className="quiet-button auth-google" onClick={() => void signInWithGoogle()} disabled={working || !supabase}>
-              {working ? 'Redirecting to Google…' : 'Continue with Google'}
-            </button>
+        <>
+          <div className="auth-card">
+            {googleEnabled === false ? (
+              <div className="moderation-state" role="status">Google sign-in is not available on this deployment right now. Please try again later.</div>
+            ) : (
+              <button className="quiet-button auth-google" onClick={() => void signInWithGoogle()} disabled={working || !supabase}>
+                {working ? 'Redirecting to Google…' : 'Continue with Google'}
+              </button>
+            )}
+            <p className="fine-print">Sign-in is through Google only. NammaNagara never sees your Google password, and public report pages never show your email address.</p>
+          </div>
+          {showLocalDemo && (
+            <div className="auth-card grievance-form" aria-label="Local demo sign-in">
+              <span className="eyebrow">Local demo only · loopback</span>
+              <label className="form-field">
+                <span>Demo password</span>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={demoPassword}
+                  onChange={(event) => setDemoPassword(event.target.value)}
+                  placeholder="Enter local seed_demo password"
+                />
+              </label>
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="quiet-button"
+                  disabled={working || !supabase || !demoPassword}
+                  onClick={() => void signInWithDemo('demo.resident3@example.test')}
+                >
+                  Resident login
+                </button>
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={working || !supabase || !demoPassword}
+                  onClick={() => void signInWithDemo('demo.admin@example.test')}
+                >
+                  Administrator login
+                </button>
+              </div>
+              <p className="fine-print">Uses synthetic accounts from <code>seed_demo.sql</code> with real Supabase password auth and RLS. Disabled outside loopback.</p>
+            </div>
           )}
-          <p className="fine-print">Sign-in is through Google only. NammaNagara never sees your Google password, and public report pages never show your email address.</p>
-        </div>
+        </>
       ) : (
         <form className="auth-card grievance-form" onSubmit={(event) => void confirmAge(event)}>
           <div className="auth-account"><span className="auth-account-icon"><ShieldCheck size={18} /></span><div><strong>Signed in</strong><span>{user.email}</span></div></div>

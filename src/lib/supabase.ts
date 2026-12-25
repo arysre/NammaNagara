@@ -33,6 +33,20 @@ export function getAuthRedirectUrl(next = '/feed') {
   return redirect.toString()
 }
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
+
+export function isLocalDemoLoginEnabled(): boolean {
+  if (import.meta.env.VITE_ENABLE_LOCAL_DEMO_LOGIN !== 'true') return false
+  if (typeof window === 'undefined' || !supabaseUrl) return false
+  try {
+    const frontendHost = window.location.hostname.toLowerCase()
+    const backendHost = new URL(supabaseUrl).hostname.toLowerCase()
+    return LOOPBACK_HOSTS.has(frontendHost) && LOOPBACK_HOSTS.has(backendHost)
+  } catch {
+    return false
+  }
+}
+
 export function requireSupabase() {
   if (!supabase) throw new Error(supabaseSetupMessage)
   return supabase
