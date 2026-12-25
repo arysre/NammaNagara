@@ -6,7 +6,7 @@ The site uses React, TypeScript, Vite, React Router hash routes, and Supabase. G
 
 ## What works
 
-- Email magic-link (plus optional one-time code entry) and Google OAuth flows through Supabase Auth; posting requires an explicit 18+ attestation. Provider credentials and redirect URLs must be configured in Supabase before sign-in works. Expired or cross-browser sign-in links show an error instead of silently returning to the form.
+- Google OAuth sign-in through Supabase Auth (email sign-in is disabled); posting requires an explicit 18+ attestation. Provider credentials and redirect URLs must be configured in Supabase before sign-in works. Failed or cross-browser sign-in returns show an error instead of silently returning to the form.
 - Complaint creation with server-validated title, description, category, map location, optional photo, and a five-post-per-hour per-user limit.
 - Browser-side image resizing/re-encoding to JPEG before upload, which removes embedded EXIF metadata.
 - PostGIS ward assignment when official ward boundaries have been loaded. The migration deliberately includes no invented wards.
@@ -73,9 +73,9 @@ In **Authentication → URL Configuration**, set:
 - Site URL: `https://arysre.github.io/NammaNagara/`
 - Additional redirect URLs: `http://localhost:5173`, `http://localhost:5173/NammaNagara/`, `https://arysre.github.io/NammaNagara/`, and `https://arysre.github.io/NammaNagara/**` (the wildcard entry is required because sign-in returns with a `next` query parameter)
 
-The Google button is hidden automatically when the Google provider is disabled in Supabase; enable Google with the OAuth client below or leave it off. `supabase/config.toml` is set to the same live Site URL and redirect list, but the hosted project's values are dashboard-side and must be set there too.
+The site signs in through Google only, so the email provider is disabled in Supabase and no SMTP setup is needed. The Google button is hidden automatically while the Google provider is disabled. `supabase/config.toml` is set to the same live Site URL and redirect list, but the hosted project's values are dashboard-side and must be set there too.
 
-Email magic links use Supabase's configured email provider. To let residents enter a one-time code (useful when a mail app opens links in its own browser), add `{{ .Token }}` to the **Magic Link** email template under **Authentication → Emails**. Custom SMTP is required for public email sign-in; the built-in service only sends to project team addresses at two emails per hour. For Google, create an OAuth web client in Google Cloud Console and set its authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`. Then enable Google under **Authentication → Sign In / Providers** in Supabase, enter the OAuth client ID and secret there, and save. OAuth secrets belong only in the provider dashboard, not in this repository.
+For Google, create an OAuth web client in Google Cloud Console and set its authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`. Then enable Google under **Authentication → Sign In / Providers** in Supabase, enter the OAuth client ID and secret there, and save. In the Google Auth Platform, publish the app (or add test users) before sharing the site. OAuth secrets belong only in the provider dashboard, not in this repository.
 
 ### Deploy Edge Functions and enable AI
 
