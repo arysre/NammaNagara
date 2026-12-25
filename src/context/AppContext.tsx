@@ -2,6 +2,7 @@ import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type { FiltersState, Profile, Report, Category, StatusUpdate, Ward } from '../types'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   confirmAdult as confirmAdultRequest,
   fetchCategories,
@@ -31,6 +32,7 @@ interface AppContextValue {
   categories: Category[]
   wards: Ward[]
   filters: FiltersState
+  debouncedFilters: FiltersState
   setFilters: Dispatch<SetStateAction<FiltersState>>
   loadMore: () => Promise<void>
   refreshPosts: () => Promise<void>
@@ -50,6 +52,7 @@ const initialFilters: FiltersState = {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const location = useLocation()
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [authReady, setAuthReady] = useState(false)
@@ -62,8 +65,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [wards, setWards] = useState<Ward[]>([])
   const [filters, setFilters] = useState<FiltersState>(initialFilters)
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const loadRequest = useRef(0)
+
+  useEffect(() => {
+    if (!filters.query.trim()) {
+      setDebouncedQuery('')
+      return
+    }
+    const timer = window.setTimeout(() => setDebouncedQuery(filters.query), 280)
+    return () => window.clearTimeout(timer)
+  }, [filters.query])
+
+  const debouncedFilters = useMemo<FiltersState>(
+    () => ({
+      ward: filters.ward,
+      category: filters.category,
+      status: filters.status,
+      query: debouncedQuery,
+    }),
+    [debouncedQuery, filters.category, filters.status, filters.ward],
+  )
 
   useEffect(() => {
     if (!supabase) {
@@ -73,18 +96,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     let active = true
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return
       setUser(session?.user || null)
       setAuthReady(true)
-      setAuthError('')
+      // Do not clobber a callback failure set by getSession() before sign-in succeeds.
+      if (session?.user || event === 'SIGNED_IN') {
+        setAuthError('')
+      }
     })
 
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return
       if (error) setAuthError(error.message)
       else if (authCallbackHadCode && !data.session?.user) {
-        setAuthError('The sign-in link could not be completed. It may have expired or been opened in a different browser. Request a new link and open it in the same browser you used to request it.')
+        setAuthError('Google sign-in could not be completed. Please try signing in again in the same browser where you started.')
       }
       setUser(data.session?.user || null)
       setAuthReady(true)
@@ -138,7 +164,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLoading(true)
     setFeedError('')
     try {
-      const result = await fetchFeed(filters, nextPage)
+      const result = await fetchFeed(debouncedFilters, nextPage)
       if (requestId !== loadRequest.current) return
       setPosts((current) => append ? [...current, ...result.items] : result.items)
       setTotal(result.total)
@@ -149,11 +175,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       if (requestId === loadRequest.current) setLoading(false)
     }
-  }, [filters])
+  }, [debouncedFilters])
 
   useEffect(() => {
+    if (location.pathname !== '/feed') return
     void loadPage(0, false)
-  }, [loadPage, refreshKey, user?.id])
+  }, [loadPage, location.pathname, refreshKey, user?.id])
 
   const loadMore = useCallback(async () => {
     if (!loading && posts.length < total) await loadPage(page + 1, true)
@@ -199,6 +226,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     categories,
     wards,
     filters,
+    debouncedFilters,
     setFilters,
     loadMore,
     refreshPosts,
@@ -208,7 +236,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     signOut,
   }), [
     user, profile, authReady, authError, posts, refreshKey, loading, feedError, total, page,
-    categories, wards, filters, loadMore, refreshPosts, fetchComplaintDetail,
+    categories, wards, filters, debouncedFilters, loadMore, refreshPosts, fetchComplaintDetail,
     refreshProfile, confirmAdult, signOut,
   ])
 

@@ -1,4 +1,5 @@
 import type { CloseProps, FiltersState } from '../types'
+import { useEffect } from 'react'
 import { Filter, X } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 
@@ -69,6 +70,14 @@ export function FilterFields() {
 
 export default function Filters({ drawerOpen, onClose }: CloseProps & { drawerOpen: boolean }) {
   const { wards } = useApp()
+  useEffect(() => {
+    if (!drawerOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [drawerOpen, onClose])
   return (
     <>
       {drawerOpen && <button className="drawer-scrim" onClick={onClose} aria-label="Close filters" />}

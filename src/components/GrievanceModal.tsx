@@ -1,9 +1,10 @@
 import type { FormEvent } from 'react'
 import type { Coordinates, SimilarComplaint } from '../types'
 import { FileImage, LoaderCircle, MapPin, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { useDialogBehavior } from '../hooks/useDialogBehavior'
 import { errorMessage, findSimilarComplaints, submitComplaint } from '../lib/civicApi'
 import { compressAndStripImage } from '../lib/image'
 import MapPinPicker from './MapPinPicker'
@@ -12,6 +13,7 @@ import type { CloseProps } from '../types'
 
 export default function GrievanceModal({ onClose }: CloseProps) {
   const { categories, profile, refreshPosts } = useApp()
+  const dialogRef = useRef<HTMLElement>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('')
@@ -25,6 +27,7 @@ export default function GrievanceModal({ onClose }: CloseProps) {
   const [checkedKey, setCheckedKey] = useState('')
   const [error, setError] = useState('')
   const [result, setResult] = useState<'approved' | 'held' | 'pending' | 'rejected' | null>(null)
+  useDialogBehavior(dialogRef, onClose, { disabled: checking })
 
   const currentKey = useMemo(
     () => `${categoryId}\u0000${title.trim()}\u0000${description.trim()}`,
@@ -109,7 +112,7 @@ export default function GrievanceModal({ onClose }: CloseProps) {
   if (!profile?.adult_confirmed_at) {
     return (
       <div className="modal-scrim">
-        <section className="form-modal modal-surface" role="dialog" aria-modal="true" aria-labelledby="grievance-title">
+        <section ref={dialogRef} className="form-modal modal-surface" role="dialog" aria-modal="true" aria-labelledby="grievance-title">
           <div className="modal-topline"><h2 id="grievance-title">Age confirmation required</h2><button className="icon-button" onClick={onClose} aria-label="Close form"><X size={18} /></button></div>
           <p>Sign in and confirm that you are at least 18 years old to submit a complaint.</p>
           <Link className="primary-button" to="/auth?next=%2Ffeed" onClick={onClose}>Confirm age</Link>
@@ -120,7 +123,7 @@ export default function GrievanceModal({ onClose }: CloseProps) {
 
   return (
     <div className="modal-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget && !checking) onClose() }}>
-      <section className="form-modal modal-surface" role="dialog" aria-modal="true" aria-labelledby="grievance-title">
+      <section ref={dialogRef} className="form-modal modal-surface" role="dialog" aria-modal="true" aria-labelledby="grievance-title">
         <div className="modal-topline">
           <div><span className="eyebrow">Resident submission</span><h2 id="grievance-title">Post a complaint</h2></div>
           <button className="icon-button" onClick={onClose} disabled={checking} aria-label="Close form"><X size={18} /></button>
@@ -167,7 +170,7 @@ export default function GrievanceModal({ onClose }: CloseProps) {
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void preparePhoto(event.target.files?.[0] || null)} />
             </label>
             {previewUrl && <div className="upload-preview"><img src={previewUrl} alt="Compressed photo preview with metadata removed" /></div>}
-            <p className="fine-print">Photos are resized, converted to JPEG, and re-encoded to remove EXIF metadata before upload. Maximum uploaded size: 5 MB.</p>
+            <p className="fine-print">In the browser, photos are resized, converted to JPEG, and re-encoded to remove EXIF metadata before upload. Maximum uploaded size: 5 MB.</p>
             <div className="similar-box">
               <strong>Similar complaints</strong>
               {similar.length
@@ -179,7 +182,7 @@ export default function GrievanceModal({ onClose }: CloseProps) {
               </button>
             </div>
             {error && <div className="form-error" role="alert">{error}</div>}
-            <div className="moderation-note"><MapPin size={14} />This site is independent. Reports are not sent to government. Similarity checks run on our Supabase backend. If AI review is used, redacted text is sent to an AI service; redaction is best-effort, so do not include names, contact details, or account IDs.</div>
+            <div className="moderation-note"><MapPin size={14} />This site is independent. Reports are not sent to government. Similarity checks run on our Supabase backend. If an admin requests an AI recommendation, redacted text is sent to an AI service (human approval is always required); redaction is best-effort, so do not include names, contact details, or account IDs.</div>
             <div className="modal-actions">
               <button type="button" className="quiet-button" onClick={onClose} disabled={checking}>Cancel</button>
               <button type="submit" className="primary-button" disabled={checking || similarLoading || !title.trim() || !description.trim() || !categoryId || !coordinates || checkedKey !== currentKey}>

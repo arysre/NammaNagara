@@ -1,5 +1,7 @@
 import type { CloseProps, Report } from '../types'
+import { useRef } from 'react'
 import { Check, Clock3, X } from 'lucide-react'
+import { useDialogBehavior } from '../hooks/useDialogBehavior'
 import { formatRelative, statusLabel } from './PostCard'
 
 const displayDate = (date: string) => new Date(date).toLocaleString('en-IN', {
@@ -11,12 +13,14 @@ const displayDate = (date: string) => new Date(date).toLocaleString('en-IN', {
 })
 
 export default function DetailModal({ post, onClose }: CloseProps & { post: Report }) {
+  const dialogRef = useRef<HTMLElement>(null)
+  useDialogBehavior(dialogRef, onClose)
   const statuses = post.timeline
   const resolved = post.status === 'resolved'
   const rejected = post.status === 'rejected'
   return (
     <div className="modal-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <section className="detail-modal modal-surface" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <section ref={dialogRef} className="detail-modal modal-surface" role="dialog" aria-modal="true" aria-labelledby="detail-title">
         <div className="modal-topline">
           <div>
             <span className="eyebrow">{post.wardName || 'Ward not assigned'} · {post.categoryName}</span>

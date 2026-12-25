@@ -82,7 +82,8 @@ export default function App() {
 
   if (isLanding) {
     return (
-      <>
+      <div className="landing-shell">
+        {detailError && <div className="form-error landing-detail-error" role="alert">{detailError}</div>}
         <Suspense fallback={<div className="screen-loading" role="status">Loading NammaNagara…</div>}>
           <HomePage onPost={beginPost} />
         </Suspense>
@@ -90,7 +91,7 @@ export default function App() {
         <AboutDialog />
         {showGrievance && <GrievanceModal onClose={() => setShowGrievance(false)} />}
         {activePost && <DetailModal post={activePost} onClose={closePost} />}
-      </>
+      </div>
     )
   }
 
@@ -102,8 +103,8 @@ export default function App() {
         <div className={`content-layout ${usesFilters ? '' : 'content-no-filters'}`}>
           <main className="main-content">
             {!authReady && <div className="screen-loading" role="status">Connecting account…</div>}
-            {!isConfigured && location.pathname !== '/feed' && <div className="form-error setup-warning" role="alert">{feedError}</div>}
-            {detailError && <div className="form-error" role="alert">{detailError}</div>}
+            {!isConfigured && <div className="form-error setup-warning" role="alert">{feedError}</div>}
+            {isConfigured && detailError && <div className="form-error" role="alert">{detailError}</div>}
             <Suspense fallback={<div className="screen-loading" role="status">Loading this screen…</div>}>
               <Routes>
                 <Route path="/" element={<HomePage onPost={beginPost} />} />

@@ -5,6 +5,7 @@
 .landing a { text-decoration:none; }
 .landing-skip { position:fixed; left:12px; top:12px; transform:translateY(-200%); z-index:100; padding:12px; background:white; color:#214e35; }
 .landing-skip:focus { transform:none; }
+.landing-detail-error { max-width:1440px; margin:12px auto 0; padding:10px 14px; }
 .landing-nav { max-width:1440px; margin:auto; padding:22px clamp(20px,5vw,76px); display:flex; align-items:center; justify-content:space-between; gap:22px; }
 .landing-brand { display:inline-flex; align-items:center; gap:11px; font-size:19px; font-weight:700; letter-spacing:-.7px; white-space:nowrap; }
 .landing-brand small { display:block; font-family:var(--font-mono); font-weight:500; font-size:9px; letter-spacing:1.1px; color:#657064; margin-top:2px; }

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import { FilePlus2, Map, MessageSquareText, Shield, UserRound, X } from 'lucide-react'
 import { useApp } from '../context/AppContext'
@@ -12,6 +13,14 @@ export default function Sidebar({
   closeMobile: () => void
 }) {
   const { user, profile, signOut, setAuthError } = useApp()
+  useEffect(() => {
+    if (!mobileOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMobile()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [closeMobile, mobileOpen])
   const links = [
     { to: '/feed', label: 'Community feed', icon: MessageSquareText },
     { to: '/map', label: 'Issue map', icon: Map },

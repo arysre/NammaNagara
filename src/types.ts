@@ -84,3 +84,15 @@ export interface SimilarComplaint {
   category_id: string
   similarity: number
 }
+
+export type ModerationRecommendation = 'recommend_approve' | 'recommend_review'
+
+export interface AIReviewResult {
+  complaintId: string
+  expectedUpdatedAt: string
+  recommendation: ModerationRecommendation
+  flags: string[]
+  configured: boolean
+  unavailable: boolean
+  requiresHumanApproval: true
+}

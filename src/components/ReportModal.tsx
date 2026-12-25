@@ -1,14 +1,17 @@
 import type { FormEvent } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Flag, X } from 'lucide-react'
+import { useDialogBehavior } from '../hooks/useDialogBehavior'
 import { errorMessage, reportComplaint } from '../lib/civicApi'
 
 export default function ReportModal({ complaintId, onClose }: { complaintId: string; onClose: () => void }) {
+  const dialogRef = useRef<HTMLElement>(null)
   const [reason, setReason] = useState<'spam' | 'inaccurate' | 'abusive' | 'other'>('inaccurate')
   const [details, setDetails] = useState('')
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  useDialogBehavior(dialogRef, onClose, { disabled: working })
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -26,7 +29,7 @@ export default function ReportModal({ complaintId, onClose }: { complaintId: str
 
   return (
     <div className="modal-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget && !working) onClose() }}>
-      <section className="utility-modal modal-surface" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <section ref={dialogRef} className="utility-modal modal-surface" role="dialog" aria-modal="true" aria-labelledby="report-title">
         <div className="modal-topline">
           <div><span className="eyebrow">Community safety</span><h2 id="report-title"><Flag size={18} />Report complaint</h2></div>
           <button className="icon-button" onClick={onClose} disabled={working} aria-label="Close report dialog"><X size={18} /></button>

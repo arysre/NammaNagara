@@ -13,7 +13,7 @@ export default function FeedPage({
   onPost: () => void
   onFilters: () => void
 }) {
-  const { posts, loading, feedError, total, hasMore, loadMore, user, profile } = useApp()
+  const { posts, loading, isConfigured, feedError, total, hasMore, loadMore, user, profile } = useApp()
   return (
     <section className="feed-column">
       <div className="feed-heading">
@@ -32,7 +32,7 @@ export default function FeedPage({
         <span>{posts.length} of {total} complaints</span>
         <button className="quiet-button filter-trigger" onClick={onFilters}><SlidersHorizontal size={15} />Filters</button>
       </div>
-      {feedError && <div className="form-error" role="alert">{feedError}</div>}
+      {isConfigured && feedError && <div className="form-error" role="alert">{feedError}</div>}
       {loading && !posts.length && <div className="screen-loading" role="status">Loading complaints…</div>}
       {posts.length > 0 && <div className="post-list">{posts.map((post) => <PostCard key={post.id} post={post} onOpen={onOpenPost} />)}</div>}
       {!loading && !posts.length && !feedError && (

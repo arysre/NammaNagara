@@ -1,4 +1,5 @@
 import type {
+  AIReviewResult,
   Category,
   ComplaintStatus,
   Coordinates,
@@ -12,8 +13,11 @@ import type {
   Ward,
 } from '../types'
 import { requireSupabase } from './supabase'
+import { escapeIlikePattern } from './validation'
 
 const pageSize = 20
+const mapLimit = 200
+export const adminPageSize = 50
 const feedColumns = 'id,category_id,category_name,ward_id,ward_name,title,description,location_geojson,photo_path,status,moderation_status,created_at,updated_at'
 
 interface FeedRow {
@@ -60,9 +64,8 @@ async function signedPhotoUrls(rows: FeedRow[]) {
   )
 }
 
-async function mapRows(rows: FeedRow[]): Promise<Report[]> {
-  const urls = await signedPhotoUrls(rows)
-  return rows.map((row) => ({
+function mapRowWithoutPhotoUrl(row: FeedRow): Report {
+  return {
     id: row.id,
     title: row.title,
     description: row.description,
@@ -76,8 +79,16 @@ async function mapRows(rows: FeedRow[]): Promise<Report[]> {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     photoPath: row.photo_path,
-    photoUrl: row.photo_path ? urls.get(row.photo_path) || null : null,
+    photoUrl: null,
     timeline: [],
+  }
+}
+
+async function mapRows(rows: FeedRow[]): Promise<Report[]> {
+  const urls = await signedPhotoUrls(rows)
+  return rows.map((row) => ({
+    ...mapRowWithoutPhotoUrl(row),
+    photoUrl: row.photo_path ? urls.get(row.photo_path) || null : null,
   }))
 }
 
@@ -131,23 +142,47 @@ export async function fetchProfile(userId: string): Promise<Profile> {
   return data
 }
 
+function applyFeedFilters<T extends {
+  eq: (column: string, value: string) => T
+  ilike: (column: string, pattern: string) => T
+}>(query: T, filters: FiltersState): T {
+  let next = query
+  if (filters.category !== 'all') next = next.eq('category_id', filters.category)
+  if (filters.status !== 'all') next = next.eq('status', filters.status)
+  if (filters.ward !== 'all') next = next.eq('ward_id', filters.ward)
+  const search = filters.query.trim()
+  if (search) next = next.ilike('search_text', `%${escapeIlikePattern(search)}%`)
+  return next
+}
+
 export async function fetchFeed(filters: FiltersState, page: number) {
   const client = requireSupabase()
-  let query = client.from('complaint_feed')
+  const baseQuery = client.from('complaint_feed')
     .select(feedColumns, { count: 'exact' })
     .eq('moderation_status', 'approved')
     .order('created_at', { ascending: false })
     .range(page * pageSize, (page + 1) * pageSize - 1)
 
-  if (filters.category !== 'all') query = query.eq('category_id', filters.category)
-  if (filters.status !== 'all') query = query.eq('status', filters.status)
-  if (filters.ward !== 'all') query = query.eq('ward_id', filters.ward)
-  const search = filters.query.trim()
-  if (search) query = query.ilike('search_text', `%${search}%`)
-
-  const { data, count, error } = await query
+  const { data, count, error } = await applyFeedFilters(baseQuery, filters)
   if (error) throw error
   return { items: await mapRows(data || []), total: count || 0 }
+}
+
+// Dedicated map fetch avoids paginating pins to 20 items and skips upfront
+// signed photo URL generation; photos load on demand when a complaint opens.
+export async function fetchMapComplaints(filters: FiltersState): Promise<{ items: Report[]; total: number; truncated: boolean }> {
+  const client = requireSupabase()
+  const baseQuery = client.from('complaint_feed')
+    .select(feedColumns, { count: 'exact' })
+    .eq('moderation_status', 'approved')
+    .order('created_at', { ascending: false })
+    .limit(mapLimit)
+
+  const { data, count, error } = await applyFeedFilters(baseQuery, filters)
+  if (error) throw error
+  const items = (data || []).map(mapRowWithoutPhotoUrl)
+  const total = count ?? items.length
+  return { items, total, truncated: total > items.length }
 }
 
 export async function fetchMyComplaints(): Promise<Report[]> {
@@ -184,20 +219,27 @@ export async function confirmAdult() {
   if (error) throw error
 }
 
-export async function holdForReview(complaintId: string) {
-  const { error } = await requireSupabase().rpc('hold_complaint_for_review', {
-    complaint_uuid: complaintId,
-  })
-  if (error) throw error
-}
-
-export async function reviewComplaintWithAI(complaintId: string, expectedUpdatedAt?: string) {
+export async function reviewComplaintWithAI(complaintId: string, expectedUpdatedAt: string): Promise<AIReviewResult> {
   const { data, error } = await requireSupabase().functions.invoke<{
-    moderation_status: ModerationStatus
+    complaint_id: string
+    expected_updated_at: string
+    recommendation: AIReviewResult['recommendation']
+    flags: string[]
+    configured: boolean
+    unavailable?: boolean
+    requires_human_approval: true
   }>('moderate-complaint', { body: { complaintId, expectedUpdatedAt } })
-  if (error) throw new Error(await functionErrorMessage(error, 'AI review could not be completed.'))
-  if (!data) throw new Error('The moderation service returned no result.')
-  return data.moderation_status
+  if (error) throw new Error(await functionErrorMessage(error, 'AI recommendation could not be retrieved.'))
+  if (!data) throw new Error('The moderation service returned no recommendation.')
+  return {
+    complaintId: data.complaint_id,
+    expectedUpdatedAt: data.expected_updated_at,
+    recommendation: data.recommendation,
+    flags: Array.isArray(data.flags) ? data.flags : [],
+    configured: Boolean(data.configured),
+    unavailable: Boolean(data.unavailable),
+    requiresHumanApproval: true,
+  }
 }
 
 export async function findSimilarComplaints(
@@ -278,80 +320,157 @@ export async function reportComplaint(
   if (error) throw error
 }
 
-export async function fetchAdminQueue() {
+export async function fetchAdminPendingPage(offset = 0) {
+  const { data, count, error } = await requireSupabase()
+    .from('complaint_feed')
+    .select(feedColumns, { count: 'exact' })
+    .in('moderation_status', ['pending', 'held'])
+    .order('created_at', { ascending: true })
+    .range(offset, offset + adminPageSize - 1)
+  if (error) throw error
+  const items = await mapRows(data || [])
+  return { items, total: count ?? items.length }
+}
+
+export async function fetchAdminReportsPage(offset = 0) {
   const client = requireSupabase()
-  const [complaintResult, reportResult, publishedResult] = await Promise.all([
-    client.from('complaint_feed')
-      .select(feedColumns)
-      .in('moderation_status', ['pending', 'held'])
-      .order('created_at', { ascending: true }),
-    client.from('reports')
-      .select('id,complaint_id,reason,details,created_at,reviewed_at')
-      .is('reviewed_at', null)
-      .order('created_at', { ascending: true })
-      .limit(100),
-    client.from('complaint_feed')
-      .select(feedColumns)
-      .eq('moderation_status', 'approved')
-      .order('created_at', { ascending: false })
-      .limit(100),
-  ])
-  if (complaintResult.error) throw complaintResult.error
-  if (reportResult.error) throw reportResult.error
-  if (publishedResult.error) throw publishedResult.error
-  const reportIds = [...new Set((reportResult.data || []).map((report) => report.complaint_id))]
+  const { data, count, error } = await client
+    .from('reports')
+    .select('id,complaint_id,reason,details,created_at,reviewed_at', { count: 'exact' })
+    .is('reviewed_at', null)
+    .order('created_at', { ascending: true })
+    .range(offset, offset + adminPageSize - 1)
+  if (error) throw error
+  const reports = (data || []) as ReportFlag[]
+  const reportIds = [...new Set(reports.map((report) => report.complaint_id))]
   const reportedResult = reportIds.length
     ? await client.from('complaint_feed').select(feedColumns).in('id', reportIds)
     : { data: [], error: null }
   if (reportedResult.error) throw reportedResult.error
   return {
-    complaints: await mapRows(complaintResult.data || []),
-    reports: (reportResult.data || []) as ReportFlag[],
-    reportedComplaints: await mapRows(reportedResult.data || []),
-    publishedComplaints: await mapRows(publishedResult.data || []),
+    reports,
+    total: count ?? reports.length,
+    reportedComplaints: (reportedResult.data || []).map(mapRowWithoutPhotoUrl),
   }
+}
+
+export async function fetchAdminPublishedPage(offset = 0) {
+  const { data, count, error } = await requireSupabase()
+    .from('complaint_feed')
+    .select(feedColumns, { count: 'exact' })
+    .eq('moderation_status', 'approved')
+    .order('created_at', { ascending: false })
+    .range(offset, offset + adminPageSize - 1)
+  if (error) throw error
+  const items = (data || []).map(mapRowWithoutPhotoUrl)
+  return { items, total: count ?? items.length }
+}
+
+export async function fetchAdminQueue() {
+  const [pendingPage, reportsPage, publishedPage] = await Promise.all([
+    fetchAdminPendingPage(0),
+    fetchAdminReportsPage(0),
+    fetchAdminPublishedPage(0),
+  ])
+  return {
+    complaints: pendingPage.items,
+    pendingTotal: pendingPage.total,
+    reports: reportsPage.reports,
+    reportsTotal: reportsPage.total,
+    reportedComplaints: reportsPage.reportedComplaints,
+    publishedComplaints: publishedPage.items,
+    publishedTotal: publishedPage.total,
+  }
+}
+
+export async function reindexComplaint(complaintId: string) {
+  const client = requireSupabase()
+  let indexError: unknown = null
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const result = await client.functions.invoke('index-approved-complaint', { body: { complaintId } })
+    indexError = result.error
+    if (!indexError) return
+  }
+  throw new Error(await functionErrorMessage(indexError, 'Could not save the complaint embedding.'))
 }
 
 export async function updateModeration(
   complaintId: string,
   moderationStatus: 'approved' | 'rejected',
-  expectedUpdatedAt?: string,
-) {
+  expectedUpdatedAt: string,
+): Promise<{ indexingFailed: boolean; indexError?: string }> {
+  if (!expectedUpdatedAt) {
+    throw new Error('Complaint version is missing. Reload the queue and review it again.')
+  }
   const status: ComplaintStatus = moderationStatus === 'rejected' ? 'rejected' : 'open'
   const client = requireSupabase()
-  let query = client
+  const { data, error } = await client
     .from('complaints')
     .update({ moderation_status: moderationStatus, status })
     .eq('id', complaintId)
-  if (expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt)
-  const { data, error } = await query.select('id')
+    .eq('updated_at', expectedUpdatedAt)
+    .select('id')
   if (error) throw error
   if (!data?.length) {
     throw new Error('This complaint changed since you loaded it. Reload the queue and review it again.')
   }
   if (moderationStatus === 'approved') {
-    let indexError: unknown = null
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const result = await client.functions.invoke('index-approved-complaint', { body: { complaintId } })
-      indexError = result.error
-      if (!indexError) break
+    try {
+      await reindexComplaint(complaintId)
+    } catch (caughtError) {
+      return {
+        indexingFailed: true,
+        indexError: errorMessage(caughtError, 'try retrying semantic indexing.'),
+      }
     }
-    if (indexError) {
-      throw new Error(`Complaint was approved, but semantic indexing failed: ${await functionErrorMessage(indexError, 'try re-checking it as admin.')}`)
+  }
+  return { indexingFailed: false }
+}
+
+export async function adminRejectReportedComplaint(
+  complaintId: string,
+  expectedUpdatedAt: string,
+): Promise<{ complaintId: string; reportsResolved: number; alreadyRejected: boolean }> {
+  if (!expectedUpdatedAt) {
+    throw new Error('Complaint version is missing. Reload the queue and review it again.')
+  }
+  const { data, error } = await requireSupabase().rpc('admin_reject_reported_complaint', {
+    target_complaint_id: complaintId,
+    expected_updated_at: expectedUpdatedAt,
+  })
+  if (error) {
+    if (error.code === '40001') {
+      throw new Error('This complaint changed since you loaded it. Reload the queue and review it again.')
     }
+    throw error
+  }
+  const result = data as { complaint_id?: string; reports_resolved?: number; already_rejected?: boolean } | null
+  return {
+    complaintId: result?.complaint_id || complaintId,
+    reportsResolved: Number(result?.reports_resolved ?? 0),
+    alreadyRejected: Boolean(result?.already_rejected),
   }
 }
 
 export async function updateComplaintStatus(
   complaintId: string,
   status: ComplaintStatus,
+  expectedUpdatedAt: string,
 ) {
   if (status === 'rejected') throw new Error('Use the rejection action for this status.')
-  const { error } = await requireSupabase()
+  if (!expectedUpdatedAt) {
+    throw new Error('Complaint version is missing. Reload the queue and try again.')
+  }
+  const { data, error } = await requireSupabase()
     .from('complaints')
     .update({ status })
     .eq('id', complaintId)
+    .eq('updated_at', expectedUpdatedAt)
+    .select('id')
   if (error) throw error
+  if (!data?.length) {
+    throw new Error('This complaint changed since you loaded it. Reload the queue and try again.')
+  }
 }
 
 export async function deleteAccount() {
@@ -365,5 +484,6 @@ export async function markReportReviewed(reportId: string) {
     .from('reports')
     .update({ reviewed_at: new Date().toISOString() })
     .eq('id', reportId)
+    .is('reviewed_at', null)
   if (error) throw error
 }
