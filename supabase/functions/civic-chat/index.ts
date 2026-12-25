@@ -1,3 +1,4 @@
+import { contextualQuery, queryTerms, rankHybrid, retrievalNotice } from '../_shared/retrieval.ts'
 import { eligibleFixture, eligibleQuestion, prototypeEnabled } from '../_shared/prototype.ts'
 import { authenticatedRequest, serviceClient } from '../_shared/auth.ts'
 import { handlePreflight, jsonResponse } from '../_shared/cors.ts'
@@ -78,10 +79,10 @@ Deno.serve(async (request) => {
     }
 
     // Multilingual retrieval: translate/rewrite BEFORE embedding & pgvector search when needed.
-    let retrievalQuery = [...history.slice(-2).map(turn => turn.text), redactedQuery].join(' ')
+    let retrievalQuery = contextualQuery(redactedQuery, history.map(turn => turn.text))
     let translationUsed = false
     let budgetExhausted = false
-    if (aiActive && needsQueryTranslation(redactedQuery)) {
+    if (aiActive && needsQueryTranslation(retrievalQuery)) {
       const translationCall = await callGeminiWithBudget({
         config: aiConfig,
         model: aiConfig.chatModel,
@@ -108,7 +109,18 @@ Deno.serve(async (request) => {
       query_threshold: translationUsed ? 0.78 : 0.85,
     })
     if (error) return jsonResponse({ error: 'Could not search complaint records.' }, 503, request)
-    const rawMatches = (data || []) as GroundedRecord[]
+    const terms = queryTerms(retrievalQuery)
+    let lexical: Array<GroundedRecord & { description?: string }> = []
+    if (terms.length) {
+      const result = await privileged.from('complaint_feed')
+        .select('id,title,description,category_id,status')
+        .eq('moderation_status', 'approved')
+        .or(terms.flatMap(t => [`title.ilike.%${t}%`, `description.ilike.%${t}%`]).join(','))
+        .order('updated_at', { ascending: false }).limit(200)
+      if (result.error) return jsonResponse({ error: 'Could not search complaint keywords.' }, 503, request)
+      lexical = (result.data || []).map(r => ({ ...r, similarity: 0 }))
+    }
+    const rawMatches = rankHybrid(retrievalQuery, (data || []) as GroundedRecord[], lexical)
 
     // Enrich strictly approved matched IDs from complaint_feed (no user IDs or private data).
     const matchIds = rawMatches.map((m) => m.id)
@@ -150,10 +162,13 @@ Deno.serve(async (request) => {
       records = records.filter((_, i) => approved[i]).map(r => ({ ...r, ward_name: null, updated_at: null, latest_note: null }))
     }
 
+    const notice = retrievalNotice(rawMatches.length, records.length)
+    const fallbackAnswer = records.length ? deterministicFallbackAnswer(records) : notice
+
     // Feature flag disabled, no key, or budget already exhausted during translation -> deterministic fallback.
     if (!aiActive || budgetExhausted) {
       return jsonResponse({
-        answer: deterministicFallbackAnswer(records),
+        answer: fallbackAnswer,
         mode: aiActive && budgetExhausted ? 'records_only_fallback' : 'records_only',
         citedComplaints: recordsToCitations(records),
         groundedVerified: false,
@@ -171,7 +186,7 @@ Deno.serve(async (request) => {
 
     if (!chatCall.ok) {
       return jsonResponse({
-        answer: deterministicFallbackAnswer(records),
+        answer: fallbackAnswer,
         mode: 'records_only_fallback',
         citedComplaints: recordsToCitations(records),
         groundedVerified: false,
@@ -181,7 +196,7 @@ Deno.serve(async (request) => {
 
     const validated = validateChatResponse(chatCall.text, records)
     return jsonResponse({
-      answer: validated.answer,
+      answer: records.length ? validated.answer : `${notice} ${validated.answer}`,
       mode: validated.fallbackUsed ? 'records_only_fallback' : 'ai_summary',
       citedComplaints: validated.citedComplaints,
       groundedVerified: validated.groundedVerified,
