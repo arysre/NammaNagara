@@ -1,3 +1,4 @@
+import { syntheticDemo } from '../_shared/demo.ts'
 import { authenticatedRequest, serviceClient } from '../_shared/auth.ts'
 import { handlePreflight, jsonResponse } from '../_shared/cors.ts'
 import { embedText, toPgVector } from '../_shared/embedding.ts'
@@ -29,11 +30,24 @@ Deno.serve(async (request) => {
   const authenticated = await authenticatedRequest(request)
   if (!authenticated) return jsonResponse({ error: 'Authentication required.' }, 401, request)
 
-  let body: { query?: unknown; history?: unknown; allowAiSummary?: unknown }
+  let body: { query?: unknown; history?: unknown; allowAiSummary?: unknown; demoId?: unknown }
   try {
     body = await request.json()
   } catch {
     return jsonResponse({ error: 'Invalid JSON body.' }, 400, request)
+  }
+  if (!body || typeof body !== 'object') return jsonResponse({ error: 'Invalid request.' }, 400, request)
+  if (body.demoId !== undefined) {
+    const config = loadAIProviderConfig()
+    const privileged = serviceClient()
+    const rate = await enforceRateLimit(privileged, authenticated.user.id, 'civic-chat', config.userHourlyLimit, 3600)
+    if (!rate.allowed) return jsonResponse({ error: 'Demo temporarily unavailable or rate limited.' }, rate.unavailable ? 503 : 429, request)
+    try {
+      const result = await syntheticDemo(body.demoId, config, () => reserveAIProviderCall(privileged, body.demoId === 'moderation' ? 'moderation' : 'chat', config))
+      return result ? jsonResponse(result, 200, request) : jsonResponse({ error: 'Unknown demo question.' }, 400, request)
+    } catch {
+      return jsonResponse({ answer: 'Synthetic demo unavailable. No complaint records were changed.' }, 200, request)
+    }
   }
   if (typeof body.query !== 'string' || body.query.trim().length < 2 || body.query.length > 500) {
     return jsonResponse({ error: 'Enter a question with at most 500 characters.' }, 400, request)

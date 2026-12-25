@@ -42,7 +42,7 @@ export default function PrivacyPage() {
           External AI summaries, translation and moderation are blocked pending an appropriate privacy basis
           and verified synthetic-data isolation. Configuring an API key or feature flag does not remove this block.
           Redaction and consent alone cannot protect information about other people. Any future external
-          processing requires clear disclosure and explicit opt-in. AI testing uses synthetic data and mocked responses;
+          processing requires clear disclosure and explicit opt-in. The labelled Gemini demo buttons opt in to sending only fixed server-defined fictional questions and records to Google Gemini. Arbitrary input, history and live records are excluded. Automated AI tests use mocked responses;
           moderation remains recommendation-only with human approval required.
           Google&apos;s <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini API terms</a> state
           that unpaid-service inputs and outputs may be used to improve products and reviewed by humans,
