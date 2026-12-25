@@ -78,6 +78,97 @@ Deno.serve(async (request) => {
       )
     }
 
+
+    // Small prototype: supply reviewed fictional records directly.
+    // Never send unreviewed complaint descriptions to the provider.
+    if (aiActive) {
+      const result = await privileged
+        .from('complaint_feed')
+        .select('id,title,description,category_id,status')
+        .eq('moderation_status', 'approved')
+        .order('updated_at', { ascending: false })
+        .limit(201)
+
+      if (result.error) {
+        return jsonResponse(
+          { error: 'Could not load complaint context.' },
+          503,
+          request,
+        )
+      }
+
+      const candidates = result.data || []
+
+      if (candidates.length <= 200) {
+        const records: GroundedRecord[] = []
+
+        for (const row of candidates) {
+          if (typeof row.description !== 'string') continue
+
+          const eligible = await eligibleFixture([
+            row.id,
+            row.title,
+            row.category_id,
+            row.status,
+            row.description,
+          ])
+
+          if (!eligible) continue
+
+          records.push({
+            id: row.id,
+            title: row.title,
+            description: row.description,
+            category_id: row.category_id,
+            status: row.status,
+            similarity: 0,
+          })
+        }
+
+        // Existing payload supports at most five records.
+        // Never silently truncate a larger eligible dataset.
+        if (records.length > 0 && records.length <= 5) {
+          const chatCall = await callGeminiWithBudget({
+            config: aiConfig,
+            model: aiConfig.chatModel,
+            payload: buildGroundedChatPayload(
+              redactedQuery,
+              history,
+              records,
+            ),
+            purpose: 'chat',
+            reserveCall: () =>
+              reserveAIProviderCall(privileged, 'chat', aiConfig),
+          })
+
+          if (chatCall.ok) {
+            const validated = validateChatResponse(
+              chatCall.text,
+              records,
+            )
+
+            if (!validated.fallbackUsed) {
+              return jsonResponse({
+                answer: validated.answer,
+                mode: 'ai_summary',
+                citedComplaints: validated.citedComplaints,
+                groundedVerified: false,
+                translationUsed: false,
+              }, 200, request)
+            }
+          }
+
+          return jsonResponse({
+            answer: deterministicFallbackAnswer(records),
+            mode: 'records_only_fallback',
+            citedComplaints: recordsToCitations(records),
+            groundedVerified: false,
+            translationUsed: false,
+          }, 200, request)
+        }
+      }
+    }
+
     // Multilingual retrieval: translate/rewrite BEFORE embedding & pgvector search when needed.
     let retrievalQuery = contextualQuery(redactedQuery, history.map(turn => turn.text))
     let translationUsed = false
