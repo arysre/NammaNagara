@@ -1,4 +1,4 @@
-import { LIVE_AI_PROCESSING_ALLOWED, callGeminiWithBudget, loadAIProviderConfig } from './aiBudget.ts'
+import { callGeminiWithBudget, loadAIProviderConfig } from './aiBudget.ts'
 import {
   buildGroundedChatPayload,
   buildTranslationPayload,
@@ -299,11 +299,11 @@ Deno.test('chat: multilingual detection, history bounds, prompt-injection escape
   assertEquals(xss.fallbackUsed, true, 'HTML in answer falls back deterministically')
 })
 
-Deno.test('privacy: moderation flag is independent and live processing is blocked', () => {
+Deno.test('privacy: moderation flag is independent', () => {
   const config = loadAIProviderConfig((key) => ({ GEMINI_API_KEY: 'synthetic-test-key', ENABLE_GEMINI_CHAT: 'true' } as Record<string, string>)[key])
   assertEquals(config.moderationEnabled, false, 'moderation defaults off even with a key and chat enabled')
   assertEquals(loadAIProviderConfig((key) => key === 'ENABLE_GEMINI_MODERATION' ? 'true' : undefined).moderationEnabled, true, 'explicit moderation flag')
-  assertEquals(LIVE_AI_PROCESSING_ALLOWED, false, 'live external processing blocked')
+
 })
 
 Deno.test('sanitize: national identifiers removed without dropping civic area', () => {

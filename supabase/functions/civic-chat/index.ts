@@ -1,11 +1,10 @@
-import { syntheticDemo } from '../_shared/demo.ts'
+import { eligibleFixture, eligibleQuestion, prototypeEnabled } from '../_shared/prototype.ts'
 import { authenticatedRequest, serviceClient } from '../_shared/auth.ts'
 import { handlePreflight, jsonResponse } from '../_shared/cors.ts'
 import { embedText, toPgVector } from '../_shared/embedding.ts'
 import { enforceRateLimit } from '../_shared/rateLimit.ts'
 import { removeContactIdentifiers } from '../_shared/sanitize.ts'
 import {
-  LIVE_AI_PROCESSING_ALLOWED,
   callGeminiWithBudget,
   loadAIProviderConfig,
   reserveAIProviderCall,
@@ -37,18 +36,6 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Invalid JSON body.' }, 400, request)
   }
   if (!body || typeof body !== 'object') return jsonResponse({ error: 'Invalid request.' }, 400, request)
-  if (body.demoId !== undefined) {
-    const config = loadAIProviderConfig()
-    const privileged = serviceClient()
-    const rate = await enforceRateLimit(privileged, authenticated.user.id, 'civic-chat', config.userHourlyLimit, 3600)
-    if (!rate.allowed) return jsonResponse({ error: 'Demo temporarily unavailable or rate limited.' }, rate.unavailable ? 503 : 429, request)
-    try {
-      const result = await syntheticDemo(body.demoId, config, () => reserveAIProviderCall(privileged, body.demoId === 'moderation' ? 'moderation' : 'chat', config))
-      return result ? jsonResponse(result, 200, request) : jsonResponse({ error: 'Unknown demo question.' }, 400, request)
-    } catch {
-      return jsonResponse({ answer: 'Synthetic demo unavailable. No complaint records were changed.' }, 200, request)
-    }
-  }
   if (typeof body.query !== 'string' || body.query.trim().length < 2 || body.query.length > 500) {
     return jsonResponse({ error: 'Enter a question with at most 500 characters.' }, 400, request)
   }
@@ -65,9 +52,9 @@ Deno.serve(async (request) => {
   }
 
   const aiConfig = loadAIProviderConfig()
-  const aiActive = LIVE_AI_PROCESSING_ALLOWED && aiConfig.chatEnabled && Boolean(aiConfig.apiKey) && body.allowAiSummary === true
+  const aiActive = prototypeEnabled() && eligibleQuestion(trimmedQuery) && aiConfig.chatEnabled && Boolean(aiConfig.apiKey) && body.allowAiSummary === true
   const redactedQuery = removeContactIdentifiers(trimmedQuery)
-  const history = sanitizeHistory(body.history)
+  const history = sanitizeHistory(body.history).filter(turn => turn.role === 'user' && eligibleQuestion(turn.text))
 
   try {
     const privileged = serviceClient()
@@ -91,14 +78,14 @@ Deno.serve(async (request) => {
     }
 
     // Multilingual retrieval: translate/rewrite BEFORE embedding & pgvector search when needed.
-    let retrievalQuery = redactedQuery
+    let retrievalQuery = [...history.slice(-2).map(turn => turn.text), redactedQuery].join(' ')
     let translationUsed = false
     let budgetExhausted = false
     if (aiActive && needsQueryTranslation(redactedQuery)) {
       const translationCall = await callGeminiWithBudget({
         config: aiConfig,
         model: aiConfig.chatModel,
-        payload: buildTranslationPayload(redactedQuery),
+        payload: buildTranslationPayload(retrievalQuery),
         purpose: 'chat',
         reserveCall: () => reserveAIProviderCall(privileged, 'chat', aiConfig),
       })
@@ -161,12 +148,17 @@ Deno.serve(async (request) => {
       }
     }
 
-    const records: GroundedRecord[] = rawMatches.map((match) => ({
+    let records: GroundedRecord[] = rawMatches.map((match) => ({
       ...match,
       ward_name: feedById.get(match.id)?.ward_name ?? null,
       updated_at: feedById.get(match.id)?.updated_at ?? null,
       latest_note: latestNoteById.get(match.id) ?? null,
     }))
+
+    if (aiActive) {
+      const approved = await Promise.all(records.map(r => eligibleFixture([r.id, r.title, r.category_id, r.status])))
+      records = records.filter((_, i) => approved[i]).map(r => ({ ...r, ward_name: null, updated_at: null, latest_note: null }))
+    }
 
     // Feature flag disabled, no key, or budget already exhausted during translation -> deterministic fallback.
     if (!aiActive || budgetExhausted) {

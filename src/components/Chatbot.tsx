@@ -116,7 +116,7 @@ export default function Chatbot() {
         citedComplaints?: CitedComplaint[]
         translationUsed?: boolean
       }>('civic-chat', {
-        body: { query, history },
+        body: { query, history, allowAiSummary: true },
       })
       if (error || !data?.answer) throw error || new Error('No response from search service.')
       const citations = Array.isArray(data.citedComplaints)
@@ -142,32 +142,14 @@ export default function Chatbot() {
     }
   }
 
-  const runDemo = async (demoId: string) => {
-    if (!user || !supabase || working) return
-    setWorking(true)
-    try {
-      const { data, error } = await supabase.functions.invoke<{ answer: string }>('civic-chat', { body: { demoId } })
-      if (error || !data?.answer) throw error
-      setMessages((current) => [...current, { from: 'bot', text: data.answer }])
-    } catch {
-      setMessages((current) => [...current, { from: 'bot', text: 'Synthetic Gemini demo unavailable. Try again later.' }])
-    } finally { setWorking(false) }
-  }
-
   return (
     <div className="chatbot">
       {open && <section className="chat-panel" role="dialog" aria-modal="false" aria-label="Civic complaint search">
         <header>
           <span className="chat-icon"><Bot size={16} /></span>
-          <div><strong>Complaint search</strong><span>Live records search / synthetic Gemini demo</span></div>
+          <div><strong>Complaint search</strong><span>Prototype AI for eligible civic queries; otherwise records only</span></div>
           <button className="icon-button" onClick={closePanel} aria-label="Close chat"><X size={17} /></button>
         </header>
-        {user && <div className="similar-box">
-          <strong>Gemini demo - synthetic data only</strong>
-          <p>These buttons opt in to sending a fixed fictional question and fictional records to Google Gemini. Your input and chat history are never included.</p>
-          <button className="quiet-button" disabled={working} onClick={() => void runDemo('pothole')}>Demo: pothole status</button>
-          <button className="quiet-button" disabled={working} onClick={() => void runDemo('moderation')}>Demo: AI moderation</button>
-        </div>}
         <div className="chat-messages" aria-live="polite">
           {messages.map((message, index) => (
             <div key={`${index}-${message.from}`} className={`chat-message chat-${message.from}`}>

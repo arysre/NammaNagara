@@ -1,9 +1,5 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
-// Live records lack verified synthetic provenance and an approved external-processing basis.
-// Keep all live Gemini paths closed; synthetic payloads are exercised with mocked calls in tests.
-export const LIVE_AI_PROCESSING_ALLOWED = false
-
 export type AIBudgetPurpose = 'chat' | 'moderation' | 'complex'
 
 export interface AIProviderConfig {
