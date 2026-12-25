@@ -6,10 +6,7 @@ export async function eligibleFixture(value: unknown): Promise<boolean> {
   const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
   return (Deno.env.get('PROTOTYPE_FIXTURE_HASHES') || '').split(',').map(s => s.trim()).includes(hash)
 }
-// Closed civic vocabulary: unknown tokens (including names/identifiers) stay records-only.
-// Operators may add reviewed civic terms and multilingual equivalents, never personal names.
+// Conservative detection only: never a proof of anonymization. No vocabulary/language gate.
 export function eligibleQuestion(text: string): boolean {
-  const words = text.toLowerCase().match(/[\p{L}\p{M}]+/gu) || []
-  const allowed = new Set(('what is the status of that this it issue complaint pothole road roads drainage garbage streetlight water in near at and or how when where why has been fixed resolved open progress acknowledged please tell me about any reports update latest bengaluru indiranagar jayanagar ' + (Deno.env.get('PROTOTYPE_CIVIC_VOCABULARY') || '')).toLowerCase().split(/\s+/))
-  return words.length > 0 && !/[\d@]/.test(text) && words.every(w => allowed.has(w))
+  return text.length <= 500 && !/(?:@|https?:|\b\d[\d\s()+.-]{7,}\d\b|\b[A-Z]{5}\d{4}[A-Z]\b|\b(?:my name|my address|password|api.?key|medical record|bank account|aadhaar|passport|confidential)\b)/i.test(text)
 }

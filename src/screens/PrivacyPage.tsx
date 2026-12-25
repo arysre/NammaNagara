@@ -39,8 +39,7 @@ export default function PrivacyPage() {
         <li>
           Complaint search uses Supabase&apos;s built-in embedding model and returns site records for authenticated users.
           In explicitly configured prototype deployments, eligible civic questions and filtered user-question history
-          may be sent to Gemini with operator-reviewed fictional complaint content. Unknown words and identifiers
-          fall back to records-only search. Status notes and arbitrary submissions are excluded. Moderation only
+          may be sent to Gemini with operator-reviewed fictional complaint content. Detected identifiers fall back to records-only search. Detection and redaction are best-effort and cannot guarantee anonymity. Free-form civic questions in any language may be processed; do not submit personal, sensitive or confidential information. Status notes and arbitrary submissions are excluded. Moderation only
           processes content whose exact fingerprint was approved as fictional, and never publishes automatically.
           Do not enter personal information. Sending a question requests this optional prototype processing.
           Google&apos;s <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini API terms</a> state

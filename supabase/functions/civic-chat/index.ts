@@ -110,16 +110,6 @@ Deno.serve(async (request) => {
     if (error) return jsonResponse({ error: 'Could not search complaint records.' }, 503, request)
     const rawMatches = (data || []) as GroundedRecord[]
 
-    if (!rawMatches.length) {
-      return jsonResponse({
-        answer: deterministicFallbackAnswer([]),
-        mode: aiActive && budgetExhausted ? 'records_only_fallback' : 'records_only',
-        citedComplaints: [],
-        groundedVerified: false,
-        translationUsed,
-      }, 200, request)
-    }
-
     // Enrich strictly approved matched IDs from complaint_feed (no user IDs or private data).
     const matchIds = rawMatches.map((m) => m.id)
     const [feedResult, noteResult] = await Promise.all([

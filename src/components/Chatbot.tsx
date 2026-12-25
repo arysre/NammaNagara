@@ -147,7 +147,7 @@ export default function Chatbot() {
       {open && <section className="chat-panel" role="dialog" aria-modal="false" aria-label="Civic complaint search">
         <header>
           <span className="chat-icon"><Bot size={16} /></span>
-          <div><strong>Complaint search</strong><span>Prototype AI for eligible civic queries; otherwise records only</span></div>
+          <div><strong>Complaint search</strong><span>Prototype Gemini / records-only fallback</span></div>
           <button className="icon-button" onClick={closePanel} aria-label="Close chat"><X size={17} /></button>
         </header>
         <div className="chat-messages" aria-live="polite">
@@ -180,6 +180,7 @@ export default function Chatbot() {
           {working && <p className="chat-message chat-bot" role="status">Searching…</p>}
           <div ref={endRef} />
         </div>
+        <p className="fine-print">Fictional civic prototype: sending requests optional Gemini processing. Do not enter names, contact details, private addresses or sensitive information. Detection is best-effort.</p>
         <form className="chat-form" onSubmit={(event) => void send(event)}>
           <input ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} maxLength={500} placeholder={user ? 'Describe the issue' : 'Sign in to search reports'} aria-label="Ask about a civic issue" />
           <button className="primary-button" aria-label="Send question" disabled={working || !input.trim()}><Send size={15} /></button>
