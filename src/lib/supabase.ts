@@ -17,9 +17,15 @@ export const supabase = supabaseUrl && publishableKey
     })
   : null
 
+if (!supabase && import.meta.env.DEV) {
+  console.warn('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your local .env file.')
+}
+
 export const supabaseSetupMessage = supabase
   ? ''
-  : 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your local .env file or GitHub Actions variables.'
+  : import.meta.env.DEV
+    ? 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your local .env file.'
+    : 'This service is temporarily unavailable.'
 
 export function getAuthRedirectUrl(next = '/feed') {
   const redirect = new URL(`${window.location.origin}${window.location.pathname}`)

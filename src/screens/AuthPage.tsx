@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { getAuthRedirectUrl, supabase } from '../lib/supabase'
+import { getAuthRedirectUrl, supabase, supabaseSetupMessage } from '../lib/supabase'
+import { oauthCallbackErrorMessage, sanitizeNextPath } from '../lib/validation'
 
 export default function AuthPage() {
   const { user, profile, authReady, authError, setAuthError, confirmAdult, signOut } = useApp()
@@ -13,10 +14,12 @@ export default function AuthPage() {
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
   const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null)
-  const next = searchParams.get('next')
-  const returnTo = next?.startsWith('/') && !next.startsWith('//') ? next : '/feed'
-  const callbackErrorDescription = searchParams.get('error_description') || searchParams.get('error')
-  const callbackError = callbackErrorDescription ? `Sign-in failed: ${callbackErrorDescription}` : ''
+  const returnTo = sanitizeNextPath(searchParams.get('next'))
+  const callbackError = oauthCallbackErrorMessage(
+    searchParams.get('error'),
+    searchParams.get('error_code'),
+    searchParams.has('error_description'),
+  )
 
   useEffect(() => {
     if (user && (profile?.adult_confirmed_at || returnTo === '/admin')) {
@@ -40,7 +43,7 @@ export default function AuthPage() {
 
   const signInWithGoogle = async () => {
     if (!supabase) {
-      setError('Supabase is not configured for this deployment.')
+      setError(supabaseSetupMessage || 'This service is temporarily unavailable.')
       return
     }
     setWorking(true)
