@@ -147,7 +147,7 @@ export default function Chatbot() {
       {open && <section className="chat-panel" role="dialog" aria-modal="false" aria-label="Civic complaint search">
         <header>
           <span className="chat-icon"><Bot size={16} /></span>
-          <div><strong>Complaint search</strong><span>Answers only from site records</span></div>
+          <div><strong>Complaint search</strong><span>Site records only ? no Gemini processing</span></div>
           <button className="icon-button" onClick={closePanel} aria-label="Close chat"><X size={17} /></button>
         </header>
         <div className="chat-messages" aria-live="polite">

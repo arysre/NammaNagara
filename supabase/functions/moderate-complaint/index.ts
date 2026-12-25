@@ -1,6 +1,7 @@
 import { authenticatedRequest, serviceClient } from '../_shared/auth.ts'
 import { handlePreflight, jsonResponse } from '../_shared/cors.ts'
 import {
+  LIVE_AI_PROCESSING_ALLOWED,
   callGeminiWithBudget,
   loadAIProviderConfig,
   reserveAIProviderCall,
@@ -22,7 +23,7 @@ async function recommend(
   categoryId: string,
 ): Promise<{ assessment: ModerationAssessment; configured: boolean; unavailable?: boolean }> {
   const aiConfig = loadAIProviderConfig()
-  if (!aiConfig.apiKey) {
+  if (!LIVE_AI_PROCESSING_ALLOWED || !aiConfig.moderationEnabled || !aiConfig.apiKey) {
     return {
       assessment: { recommendation: 'recommend_review', flags: ['unclassified'] },
       configured: false,
@@ -97,9 +98,10 @@ Deno.serve(async (request) => {
   try {
     outcome = await recommend(complaint.title, complaint.description, complaint.category_id)
   } catch {
+    const aiConfig = loadAIProviderConfig()
     outcome = {
       assessment: { recommendation: 'recommend_review', flags: ['unclassified'] },
-      configured: Boolean(Deno.env.get('GEMINI_API_KEY')),
+      configured: LIVE_AI_PROCESSING_ALLOWED && aiConfig.moderationEnabled && Boolean(aiConfig.apiKey),
       unavailable: true,
     }
   }

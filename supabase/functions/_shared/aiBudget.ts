@@ -1,9 +1,14 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
+// Live records lack verified synthetic provenance and an approved external-processing basis.
+// Keep all live Gemini paths closed; synthetic payloads are exercised with mocked calls in tests.
+export const LIVE_AI_PROCESSING_ALLOWED = false
+
 export type AIBudgetPurpose = 'chat' | 'moderation' | 'complex'
 
 export interface AIProviderConfig {
   chatEnabled: boolean
+  moderationEnabled: boolean
   apiKey: string
   baseUrl: string
   chatModel: string
@@ -43,6 +48,7 @@ export function loadAIProviderConfig(envGet: (key: string) => string | undefined
   const defaultModel = (envGet('GEMINI_MODEL') || 'gemini-3.5-flash-lite').trim()
   return {
     chatEnabled: (envGet('ENABLE_GEMINI_CHAT') || 'false').trim().toLowerCase() === 'true',
+    moderationEnabled: (envGet('ENABLE_GEMINI_MODERATION') || 'false').trim().toLowerCase() === 'true',
     apiKey: (envGet('GEMINI_API_KEY') || '').trim(),
     baseUrl: resolveApiBaseUrl(envGet('GEMINI_API_BASE_URL')),
     chatModel: (envGet('GEMINI_CHAT_MODEL') || defaultModel).trim(),

@@ -37,15 +37,16 @@ export default function PrivacyPage() {
         <li>GitHub Pages serves the static site files. Fonts (IBM Plex Sans and IBM Plex Mono) are self-hosted with the site, so no requests are sent to Google Fonts.</li>
         <li>OpenStreetMap tiles are loaded when you open a map.</li>
         <li>
-          If an admin requests an AI moderation recommendation, the report text is sent to Google Gemini after
-          best-effort redaction of emails, UPI handles, phone numbers, account IDs, simple flat/door markers,
-          and likely names. AI moderation is recommendation-only; a human administrator must approve every
-          complaint before publication. Similar-complaint and complaint-search embeddings are computed by
-          Supabase&apos;s built-in embedding model after contact details are redacted. When optional AI-assisted
-          complaint search is enabled by the deployment operator, redacted search queries and matched approved
-          records may be sent to Google Gemini to summarize results, falling back to records-only output if
-          disabled or unavailable. If Gemini&apos;s free tier is enabled, review Google&apos;s current API terms
-          regarding submitted text before use.
+          Complaint search uses Supabase&apos;s built-in embedding model and returns site records for authenticated users.
+          Live queries, conversation history, complaints and status notes are not sent to Google Gemini.
+          External AI summaries, translation and moderation are blocked pending an appropriate privacy basis
+          and verified synthetic-data isolation. Configuring an API key or feature flag does not remove this block.
+          Redaction and consent alone cannot protect information about other people. Any future external
+          processing requires clear disclosure and explicit opt-in. AI testing uses synthetic data and mocked responses;
+          moderation remains recommendation-only with human approval required.
+          Google&apos;s <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini API terms</a> state
+          that unpaid-service inputs and outputs may be used to improve products and reviewed by humans,
+          and prohibit submitting personal, sensitive or confidential information.
         </li>
       </ul>
 

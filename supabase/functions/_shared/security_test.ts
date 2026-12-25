@@ -1,4 +1,4 @@
-import { callGeminiWithBudget, loadAIProviderConfig } from './aiBudget.ts'
+import { LIVE_AI_PROCESSING_ALLOWED, callGeminiWithBudget, loadAIProviderConfig } from './aiBudget.ts'
 import {
   buildGroundedChatPayload,
   buildTranslationPayload,
@@ -297,4 +297,17 @@ Deno.test('chat: multilingual detection, history bounds, prompt-injection escape
     cited_complaint_ids: [recs[0].id],
   }), recs)
   assertEquals(xss.fallbackUsed, true, 'HTML in answer falls back deterministically')
+})
+
+Deno.test('privacy: moderation flag is independent and live processing is blocked', () => {
+  const config = loadAIProviderConfig((key) => ({ GEMINI_API_KEY: 'synthetic-test-key', ENABLE_GEMINI_CHAT: 'true' } as Record<string, string>)[key])
+  assertEquals(config.moderationEnabled, false, 'moderation defaults off even with a key and chat enabled')
+  assertEquals(loadAIProviderConfig((key) => key === 'ENABLE_GEMINI_MODERATION' ? 'true' : undefined).moderationEnabled, true, 'explicit moderation flag')
+  assertEquals(LIVE_AI_PROCESSING_ALLOWED, false, 'live external processing blocked')
+})
+
+Deno.test('sanitize: national identifiers removed without dropping civic area', () => {
+  const cleaned = removeContactIdentifiers('ABCDE1234F 1234 5678 9012 pothole near Indiranagar')
+  assert(!cleaned.includes('ABCDE1234F') && !cleaned.includes('1234 5678 9012'), 'identifiers removed')
+  assert(cleaned.includes('pothole near Indiranagar'), 'civic context preserved')
 })

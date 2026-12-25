@@ -37,6 +37,15 @@ const MAX_ANSWER_CHARS = 600
 // Common Romanized Kannada/Hindi civic indicators plus any non-ASCII scripts (Kannada, Devanagari, etc.).
 const NON_ENGLISH_SCRIPT = /[^\u0000-\u007F]/
 const KANGLISH_HINGLISH_TERMS = /\b(raste|gundi|neeru|kasa|beedi|deepa|charkhi|gaddha|paani|kachra|sadak|bijli|nala|nali|munde|kelasa|madbeku|idhe|illa|hai|nahi|kahan|kaise|kya|kitna|batao|helu|beku|problem\s+ide)\b/i
+const GREETING_PATTERN = /^(?:hi|hello|hey|namaste|namaskara|good\s+(?:morning|afternoon|evening)|help|what\s+can\s+you\s+do)[!.,?]*$/i
+
+export function isGreetingQuery(query: string): boolean {
+  return GREETING_PATTERN.test(query.trim())
+}
+
+export function greetingAnswer(): string {
+  return 'Hello! Ask about an approved Bengaluru civic complaint (for example: "pothole near Indiranagar" or "streetlight out in Jayanagar"). Answers come only from site records.'
+}
 
 // Phrases that must not pass through as model claims (impersonating official gov / ticket actions).
 const DISALLOWED_ANSWER_CLAIMS = /\b(i have (filed|submitted|approved|rejected|updated|forwarded)|sent to (the )?(bbmp|government|bwSSB|bescom)|official (government )?ticket (number|id)|system prompt|api[_ ]key|GEMINI_API_KEY)\b/i
@@ -174,7 +183,7 @@ export function buildGroundedChatPayload(
 
 export function deterministicFallbackAnswer(records: GroundedRecord[]): string {
   if (!records.length) {
-    return 'I could not find a matching approved complaint in the records available on this site.'
+    return 'I could not find a matching approved complaint in the site records. Try a shorter issue or area name (such as "pothole", "drainage", "garbage", or "Indiranagar").'
   }
   const summary = records
     .slice(0, 5)

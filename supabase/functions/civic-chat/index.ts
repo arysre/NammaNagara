@@ -4,6 +4,7 @@ import { embedText, toPgVector } from '../_shared/embedding.ts'
 import { enforceRateLimit } from '../_shared/rateLimit.ts'
 import { removeContactIdentifiers } from '../_shared/sanitize.ts'
 import {
+  LIVE_AI_PROCESSING_ALLOWED,
   callGeminiWithBudget,
   loadAIProviderConfig,
   reserveAIProviderCall,
@@ -12,6 +13,8 @@ import {
   buildGroundedChatPayload,
   buildTranslationPayload,
   deterministicFallbackAnswer,
+  greetingAnswer,
+  isGreetingQuery,
   needsQueryTranslation,
   parseTranslationResponse,
   recordsToCitations,
@@ -26,7 +29,7 @@ Deno.serve(async (request) => {
   const authenticated = await authenticatedRequest(request)
   if (!authenticated) return jsonResponse({ error: 'Authentication required.' }, 401, request)
 
-  let body: { query?: unknown; history?: unknown }
+  let body: { query?: unknown; history?: unknown; allowAiSummary?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -36,9 +39,20 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Enter a question with at most 500 characters.' }, 400, request)
   }
 
+  const trimmedQuery = body.query.trim()
+  if (isGreetingQuery(trimmedQuery)) {
+    return jsonResponse({
+      answer: greetingAnswer(),
+      mode: 'records_only',
+      citedComplaints: [],
+      groundedVerified: false,
+      translationUsed: false,
+    }, 200, request)
+  }
+
   const aiConfig = loadAIProviderConfig()
-  const aiActive = aiConfig.chatEnabled && Boolean(aiConfig.apiKey)
-  const redactedQuery = removeContactIdentifiers(body.query.trim())
+  const aiActive = LIVE_AI_PROCESSING_ALLOWED && aiConfig.chatEnabled && Boolean(aiConfig.apiKey) && body.allowAiSummary === true
+  const redactedQuery = removeContactIdentifiers(trimmedQuery)
   const history = sanitizeHistory(body.history)
 
   try {

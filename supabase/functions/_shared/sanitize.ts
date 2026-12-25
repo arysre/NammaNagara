@@ -18,6 +18,8 @@ const UUID_PATTERN = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const PHONE_PATTERN = /(?<![\w])(?:\+?\d[\d\s().-]{7,}\d)(?![\w])/g
 const NAME_LABEL_PATTERN = /\b(?:my name is|name:|resident:|contact:|mr\.?|mrs\.?|ms\.?|dr\.?)\s+[\p{L}][\p{L}\p{M}'’-]*(?:\s+[\p{L}][\p{L}\p{M}'’-]*)?/giu
 const ADDRESS_PATTERN = /\b(?:flat|apt|apartment|house|door|plot)\s*(?:no\.?|number|#)?\s*[A-Z0-9][A-Z0-9/-]*\b/gi
+const AADHAAR_PATTERN = /(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/g
+const PAN_PATTERN = /\b[A-Z]{5}\d{4}[A-Z]\b/g
 
 function redactContacts(input: string) {
   return input
@@ -25,6 +27,8 @@ function redactContacts(input: string) {
     .replace(EXPLICIT_UPI_PATTERN, '[redacted upi]')
     .replace(UPI_HANDLE_PATTERN, '[redacted upi]')
     .replace(UUID_PATTERN, '[redacted identifier]')
+    .replace(AADHAAR_PATTERN, '[redacted id]')
+    .replace(PAN_PATTERN, '[redacted id]')
     .replace(PHONE_PATTERN, '[redacted phone]')
     .replace(NAME_LABEL_PATTERN, '[redacted person]')
 }
