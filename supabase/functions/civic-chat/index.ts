@@ -2,6 +2,23 @@ import { authenticatedRequest, serviceClient } from '../_shared/auth.ts'
 import { handlePreflight, jsonResponse } from '../_shared/cors.ts'
 import { embedText, toPgVector } from '../_shared/embedding.ts'
 import { enforceRateLimit } from '../_shared/rateLimit.ts'
+import { removeContactIdentifiers } from '../_shared/sanitize.ts'
+import {
+  callGeminiWithBudget,
+  loadAIProviderConfig,
+  reserveAIProviderCall,
+} from '../_shared/aiBudget.ts'
+import {
+  buildGroundedChatPayload,
+  buildTranslationPayload,
+  deterministicFallbackAnswer,
+  needsQueryTranslation,
+  parseTranslationResponse,
+  recordsToCitations,
+  sanitizeHistory,
+  validateChatResponse,
+  type GroundedRecord,
+} from '../_shared/chat.ts'
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return handlePreflight(request)
@@ -9,7 +26,7 @@ Deno.serve(async (request) => {
   const authenticated = await authenticatedRequest(request)
   if (!authenticated) return jsonResponse({ error: 'Authentication required.' }, 401, request)
 
-  let body: { query?: unknown }
+  let body: { query?: unknown; history?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -19,9 +36,20 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Enter a question with at most 500 characters.' }, 400, request)
   }
 
+  const aiConfig = loadAIProviderConfig()
+  const aiActive = aiConfig.chatEnabled && Boolean(aiConfig.apiKey)
+  const redactedQuery = removeContactIdentifiers(body.query.trim())
+  const history = sanitizeHistory(body.history)
+
   try {
     const privileged = serviceClient()
-    const rate = await enforceRateLimit(privileged, authenticated.user.id, 'civic-chat', 20, 3600)
+    const rate = await enforceRateLimit(
+      privileged,
+      authenticated.user.id,
+      'civic-chat',
+      aiConfig.userHourlyLimit,
+      3600,
+    )
     if (rate.unavailable) {
       return jsonResponse({ error: 'Complaint search is temporarily unavailable.' }, 503, request)
     }
@@ -34,24 +62,121 @@ Deno.serve(async (request) => {
       )
     }
 
-    const embedding = await embedText(body.query)
+    // Multilingual retrieval: translate/rewrite BEFORE embedding & pgvector search when needed.
+    let retrievalQuery = redactedQuery
+    let translationUsed = false
+    let budgetExhausted = false
+    if (aiActive && needsQueryTranslation(redactedQuery)) {
+      const translationCall = await callGeminiWithBudget({
+        config: aiConfig,
+        model: aiConfig.chatModel,
+        payload: buildTranslationPayload(redactedQuery),
+        purpose: 'chat',
+        reserveCall: () => reserveAIProviderCall(privileged, 'chat', aiConfig),
+      })
+      if (translationCall.budgetExhausted) {
+        budgetExhausted = true
+      } else if (translationCall.ok) {
+        const translated = parseTranslationResponse(translationCall.text)
+        if (translated) {
+          retrievalQuery = translated.englishQuery
+          translationUsed = true
+        }
+      }
+    }
+
+    const embedding = await embedText(retrievalQuery)
     const { data, error } = await privileged.rpc('search_similar_complaints', {
       query_embedding: toPgVector(embedding),
       query_category: null,
       match_count: 5,
-      query_threshold: 0.85,
+      query_threshold: translationUsed ? 0.78 : 0.85,
     })
     if (error) return jsonResponse({ error: 'Could not search complaint records.' }, 503, request)
-    const matches = data || []
-    if (!matches.length) {
-      return jsonResponse(
-        { answer: 'I could not find a matching complaint in the records available on this site.' },
-        200,
-        request,
-      )
+    const rawMatches = (data || []) as GroundedRecord[]
+
+    if (!rawMatches.length) {
+      return jsonResponse({
+        answer: deterministicFallbackAnswer([]),
+        mode: aiActive && budgetExhausted ? 'records_only_fallback' : 'records_only',
+        citedComplaints: [],
+        groundedVerified: false,
+        translationUsed,
+      }, 200, request)
     }
-    const answer = `Based only on complaints recorded on this site: ${matches.map((match: { title: string; status: string }) => `${match.title} — ${match.status.replaceAll('_', ' ')}.`).join(' ')}`
-    return jsonResponse({ answer }, 200, request)
+
+    // Enrich strictly approved matched IDs from complaint_feed (no user IDs or private data).
+    const matchIds = rawMatches.map((m) => m.id)
+    const [feedResult, noteResult] = await Promise.all([
+      privileged
+        .from('complaint_feed')
+        .select('id,ward_name,updated_at')
+        .eq('moderation_status', 'approved')
+        .in('id', matchIds),
+      privileged
+        .from('status_updates')
+        .select('complaint_id,note,created_at')
+        .in('complaint_id', matchIds)
+        .not('note', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(20),
+    ])
+
+    const feedById = new Map(
+      ((feedResult.data || []) as Array<{ id: string; ward_name: string | null; updated_at: string }>)
+        .map((row) => [row.id, row]),
+    )
+    const latestNoteById = new Map<string, string>()
+    for (const row of ((noteResult.data || []) as Array<{ complaint_id: string; note: string | null }>)) {
+      if (row.note && !latestNoteById.has(row.complaint_id)) {
+        latestNoteById.set(row.complaint_id, row.note)
+      }
+    }
+
+    const records: GroundedRecord[] = rawMatches.map((match) => ({
+      ...match,
+      ward_name: feedById.get(match.id)?.ward_name ?? null,
+      updated_at: feedById.get(match.id)?.updated_at ?? null,
+      latest_note: latestNoteById.get(match.id) ?? null,
+    }))
+
+    // Feature flag disabled, no key, or budget already exhausted during translation -> deterministic fallback.
+    if (!aiActive || budgetExhausted) {
+      return jsonResponse({
+        answer: deterministicFallbackAnswer(records),
+        mode: aiActive && budgetExhausted ? 'records_only_fallback' : 'records_only',
+        citedComplaints: recordsToCitations(records),
+        groundedVerified: false,
+        translationUsed,
+      }, 200, request)
+    }
+
+    const chatCall = await callGeminiWithBudget({
+      config: aiConfig,
+      model: aiConfig.chatModel,
+      payload: buildGroundedChatPayload(redactedQuery, history, records),
+      purpose: 'chat',
+      reserveCall: () => reserveAIProviderCall(privileged, 'chat', aiConfig),
+    })
+
+    if (!chatCall.ok) {
+      return jsonResponse({
+        answer: deterministicFallbackAnswer(records),
+        mode: 'records_only_fallback',
+        citedComplaints: recordsToCitations(records),
+        groundedVerified: false,
+        translationUsed,
+      }, 200, request)
+    }
+
+    const validated = validateChatResponse(chatCall.text, records)
+    return jsonResponse({
+      answer: validated.answer,
+      mode: validated.fallbackUsed ? 'records_only_fallback' : 'ai_summary',
+      citedComplaints: validated.citedComplaints,
+      groundedVerified: validated.groundedVerified,
+      translationUsed,
+    }, 200, request)
   } catch {
     return jsonResponse({ error: 'Complaint search is temporarily unavailable.' }, 503, request)
   }

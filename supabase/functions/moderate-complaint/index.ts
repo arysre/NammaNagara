@@ -1,60 +1,53 @@
-import { authenticatedRequest } from '../_shared/auth.ts'
+import { authenticatedRequest, serviceClient } from '../_shared/auth.ts'
 import { handlePreflight, jsonResponse } from '../_shared/cors.ts'
+import {
+  callGeminiWithBudget,
+  loadAIProviderConfig,
+  reserveAIProviderCall,
+} from '../_shared/aiBudget.ts'
 import {
   buildModerationPayload,
   parseModerationResponse,
   type ModerationAssessment,
 } from '../_shared/moderation.ts'
 
-interface ModerationResponse {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
-}
-
 function isUuid(value: unknown): value is string {
   return typeof value === 'string'
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 }
-
-const GEMINI_TIMEOUT_MS = 10_000
 
 async function recommend(
   title: string,
   description: string,
   categoryId: string,
 ): Promise<{ assessment: ModerationAssessment; configured: boolean; unavailable?: boolean }> {
-  const apiKey = Deno.env.get('GEMINI_API_KEY')
-  if (!apiKey) {
+  const aiConfig = loadAIProviderConfig()
+  if (!aiConfig.apiKey) {
     return {
       assessment: { recommendation: 'recommend_review', flags: ['unclassified'] },
       configured: false,
     }
   }
-  const model = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite'
-  const payload = buildModerationPayload(title, description, categoryId)
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-    },
-  )
-  if (!response.ok) {
+  const privileged = serviceClient()
+  const callResult = await callGeminiWithBudget({
+    config: aiConfig,
+    model: aiConfig.moderationModel,
+    payload: buildModerationPayload(title, description, categoryId),
+    purpose: 'moderation',
+    reserveCall: () => reserveAIProviderCall(privileged, 'moderation', aiConfig),
+  })
+
+  if (!callResult.ok) {
     return {
       assessment: { recommendation: 'recommend_review', flags: ['unclassified'] },
       configured: true,
       unavailable: true,
     }
   }
-  const body = await response.json() as ModerationResponse
-  const text = body.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('')
+
   return {
-    assessment: parseModerationResponse(text),
+    assessment: parseModerationResponse(callResult.text),
     configured: true,
   }
 }
