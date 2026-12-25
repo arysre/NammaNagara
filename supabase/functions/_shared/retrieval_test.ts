@@ -18,3 +18,16 @@ Deno.test('hybrid: broad locality, issue, translated query, context, deduplicati
  assert(retrievalNotice(1,0).includes('none are eligible'))
  assert(retrievalNotice(0,0).includes('not proof'))
 })
+
+Deno.test('exact production regression: online is query filler, locality remains mandatory', () => {
+ const query = 'what complaints are online for koramangala'
+ const record = { id: 'regression-fixture', title: 'Bad Weather', description: 'A very bad weather storm in koramangala', category_id: 'weather', status: 'open', similarity: 0 }
+ const normalized = contextualQuery(query, [])
+ if (JSON.stringify(queryTerms(normalized)) !== JSON.stringify(['koramangala'])) throw Error('incorrect query terms')
+ // The database OR candidate stage selects this row via description.ilike.%koramangala%.
+ if (!record.description.toLowerCase().includes(queryTerms(normalized)[0])) throw Error('database candidate missing')
+ const matches = rankHybrid(normalized, [], [record])
+ if (matches.length !== 1 || matches[0].id !== record.id) throw Error('candidate excluded at ranking')
+ if (rankHybrid('what complaints are online for anotherlocality', [], [record]).length) throw Error('unrelated locality admitted')
+ if (rankHybrid(query, [], []).length) throw Error('empty candidates fabricated')
+})

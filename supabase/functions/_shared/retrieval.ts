@@ -1,5 +1,5 @@
 import type { GroundedRecord } from './chat.ts'
-const stop = new Set('is there any report reports regarding about in at near the a an of for on do does have has complaint complaints issue issues what which please tell me show are was were can you status update latest it that this and'.split(' '))
+const stop = new Set('is there any report reports regarding about in at near the a an of for on do does have has complaint complaints issue issues what which please tell me show are was were can you status update latest it that this and online'.split(' '))
 export function queryTerms(query: string): string[] {
   return [...new Set((query.toLowerCase().match(/[\p{L}\p{M}]+/gu) || []).filter(t => t.length > 1 && !stop.has(t)))].slice(0, 8)
 }
